@@ -1,0 +1,91 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { EditorState } from '@codemirror/state';
+import { blockIndex, body, fenceSelection, inFence, marked, parseHeader, toggleLine, updateHeader } from '../src/blocks.ts';
+
+function editor(doc) {
+	return EditorState.create({ doc, extensions: [blockIndex] });
+}
+
+test('Java, Shell aliases and SQL use ordinary language identifiers', () => {
+	for (const id of ['java', 'bash', 'sh', 'shell', 'sql', 'SQL']) {
+		assert.equal(parseHeader('```' + id).language, id);
+	}
+	for (const id of ['mermaid', 'dataview', 'query', 'base', 'custom-renderer']) {
+		assert.equal(parseHeader('```' + id), null);
+	}
+});
+
+test('language and title edits preserve indentation, fence and other options', () => {
+	const initial = '  ~~~~  bash hl:2-3 other:value';
+	const next = updateHeader(initial, { language: 'java' });
+	assert.equal(next, '  ~~~~  java hl:2-3 other:value');
+	const titled = updateHeader(next, { title: '部署 "$&" C:\\opt' });
+	assert.equal(parseHeader(titled).title, '部署 "$&" C:\\opt');
+	assert.equal(updateHeader(titled, { title: '' }), next);
+	assert.equal(updateHeader('```', { language: 'sql' }), '```sql');
+	assert.equal(updateHeader('```', { title: 'Demo' }), '```text title:"Demo"');
+	assert.equal(updateHeader('```java title:a', { title: 'b' }), null);
+	assert.equal(updateHeader('```sql', { title: '```' }), null);
+});
+
+test('marking lines does not change the title or rewrite unknown highlight syntax', () => {
+	const a = '```java title:"hi hl:4 x"';
+	const b = toggleLine(a, 3, 8);
+	assert.equal(b, a + ' hl:3');
+	assert.equal(toggleLine(b, 3, 8), a);
+	assert.deepEqual([...marked(a + ' hl:2-4,6', 6)], [2, 3, 4, 6]);
+	assert.equal(toggleLine(a + ' hl:ERROR', 1, 4), null);
+	assert.equal(toggleLine(a + ' hl:9', 2, 4), null);
+});
+
+test('copy keeps empty lines, tabs, backslashes, spaces and inner fences', () => {
+	for (const code of ['', '\n\tworld  \n', '  echo hello \\\n  world', '```\nx\n```', '你好，世界']) {
+		const state = editor('````bash\n' + code + '\n````\n');
+		const blocks = state.field(blockIndex).blocks;
+		assert.equal(blocks.length, 1);
+		assert.equal(body(state.doc, blocks[0]), code);
+	}
+});
+
+test('shorter closings, mismatched fences and unfinished blocks are safe', () => {
+	const state = editor('````java\n```\n~~~\n`````\n~~~sql\nx\n~~');
+	const blocks = state.field(blockIndex).blocks;
+	assert.equal(blocks.length, 1);
+	assert.equal(body(state.doc, blocks[0]), '```\n~~~');
+});
+
+test('wrap selection safely when it contains a fence', () => {
+	assert.equal(fenceSelection('a\n```\nb', 'java').value, '````java\na\n```\nb\n````');
+	assert.equal(fenceSelection('', 'bash').value, '```bash\n\n```');
+});
+
+test('incremental index agrees with rebuilding from scratch after 400 edits', () => {
+	let seed = 12345;
+	const random = n => (seed = (seed * 48271) % 2147483647) % n;
+	const chunks = ['```java\n', '\n', '~~~\n', '`', '\n```\n', 'x', '   ', '', '\n~~~sql\n', '中文'];
+	let state = editor('intro\n```java\nx\n```\n\n~~~sql\ny\n~~~');
+	for (let i = 0; i < 400; i++) {
+		const from = random(state.doc.length + 1);
+		const to = Math.min(from + random(5), state.doc.length);
+		state = state.update({ changes: { from, to, insert: chunks[random(chunks.length)] } }).state;
+		assert.deepEqual(state.field(blockIndex), editor(state.doc).field(blockIndex));
+	}
+});
+
+test('multiple selections changing a line and separate fences do not duplicate markers', () => {
+	let state = editor('```java\nabc\n```\n~~~sql\n123\n~~~');
+	state = state.update({ changes: [
+		{ from: 3, insert: 'x' }, { from: 6, insert: 'a' }, { from: 17, insert: '~~' }
+	] }).state;
+	assert.deepEqual(state.field(blockIndex), editor(state.doc).field(blockIndex));
+});
+
+test('do not insert inside another block, including queries or unfinished input', () => {
+	const example = 'intro\n~~~dataview\nquery\n~~~\nprose\n~~~bash\n';
+	assert.equal(inFence(example, 0, 0), false);
+	assert.equal(inFence(example, 2, 2), true);
+	assert.equal(inFence(example, 4, 4), false);
+	assert.equal(inFence(example, 4, 6), true);
+	assert.equal(inFence(example, 6, 6), true);
+});

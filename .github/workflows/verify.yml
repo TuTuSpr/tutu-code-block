@@ -1,0 +1,57 @@
+name: Verify and preview
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: Verify version and prepare plugin
+        run: |
+          node -e 'const m=require("./manifest.json");if(m.version!==require("./package.json").version || require("./versions.json")[m.version]!==m.minAppVersion || !/^\d+\.\d+\.\d+$/.test(m.version)) process.exit(1)'
+          mkdir tutu-code-block
+          cp main.js manifest.json styles.css tutu-code-block/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tutu-code-block
+          path: tutu-code-block/
+          if-no-files-found: error
+
+  preview:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: tutu-code-block
+          path: tutu-code-block
+      - name: Publish preview for manual testing
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(node -p 'require("./tutu-code-block/manifest.json").version')
+          zip -r "tutu-code-block-$version.zip" tutu-code-block
+          gh release create "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --title "TuTu Code Block $version" \
+            --notes "Preview for manual testing in a separate vault. Extract the ZIP inside .obsidian/plugins/. Requires Obsidian 1.16.0 or later. Not listed in the community directory. License pending." \
+            tutu-code-block/main.js tutu-code-block/manifest.json tutu-code-block/styles.css "tutu-code-block-$version.zip"

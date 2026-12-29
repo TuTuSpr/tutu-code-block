@@ -1,0 +1,174 @@
+import { StateField, type ChangeSet, Text } from '@codemirror/state';
+
+// Keep the menu short. Existing language aliases stay intact until deliberately changed.
+export const languages = [
+	['java', 'Java'], ['bash', 'Shell / Bash'], ['sql', 'SQL'], ['text', 'Plain text'],
+	['json', 'JSON'], ['yaml', 'YAML'], ['xml', 'XML'], ['nginx', 'Nginx'],
+	['dockerfile', 'Dockerfile'], ['javascript', 'JavaScript'], ['typescript', 'TypeScript'],
+	['python', 'Python'], ['html', 'HTML'], ['css', 'CSS'], ['powershell', 'PowerShell'],
+	['go', 'Go'], ['kotlin', 'Kotlin'], ['c', 'C'], ['cpp', 'C++'], ['csharp', 'C#'],
+	['rust', 'Rust'], ['php', 'PHP'], ['properties', 'Properties'], ['diff', 'Diff']
+] as const;
+
+const labels = new Map<string, string>(languages);
+for (const [alias, name] of Object.entries({
+	sh: 'Shell', shell: 'Shell', zsh: 'Zsh', yml: 'YAML', js: 'JavaScript',
+	ts: 'TypeScript', py: 'Python', txt: 'Plain text', plaintext: 'Plain text',
+	mysql: 'MySQL', postgresql: 'PostgreSQL', pgsql: 'PostgreSQL', ps1: 'PowerShell'
+})) labels.set(alias, name);
+
+const fence = /^( {0,3})(`{3,}|~{3,})(.*)$/;
+const titleToken = /(?:^|\s)title:("(?:\\.|[^"\\])*")(?=\s|$)/;
+
+export function parseHeader(line: string) {
+	const match = fence.exec(line);
+	if (!match) return null;
+	const [, indent = '', ticks = '', rest = ''] = match;
+	if (ticks.startsWith('`') && rest.includes('`')) return null;
+	const first = /^\s*(\S*)/.exec(rest);
+	const language = first?.[1] ?? '';
+	const label = language ? labels.get(language.toLowerCase()) : 'Plain text';
+	if (!label) return null; // Leave Mermaid, Bases, queries and other processors alone.
+	const suffix = rest.slice(first?.[0].length ?? 0);
+	const titleMatch = titleToken.exec(suffix);
+	let title = '';
+	if (titleMatch?.[1]) {
+		try {
+			title = String(JSON.parse(titleMatch[1]));
+		} catch { return null; }
+	}
+	return { ticks, indent, language, label, title, suffix };
+}
+
+export function updateHeader(line: string, edit: { language: string } | { title: string }) {
+	const head = parseHeader(line);
+	if (!head) return null;
+	if ('language' in edit) {
+		if (!labels.has(edit.language)) return null;
+		const start = head.indent.length + head.ticks.length;
+		if (!head.language) return line.slice(0, start) + edit.language + line.slice(start);
+		return line.slice(0, -head.suffix.length - head.language.length) + edit.language + head.suffix;
+	}
+	const title = edit.title.trim();
+	if (/[\r\n`]/.test(title)) return null;
+	// Refuse ambiguous metadata instead of inserting a second title.
+	const suffix = head.suffix;
+	if (/(^|\s)title[:=]/i.test(suffix.replace(titleToken, ''))) return null;
+	const token = title ? ' title:' + JSON.stringify(title) : '';
+	if (titleToken.test(suffix)) return line.slice(0, line.length - suffix.length)
+		+ suffix.replace(titleToken, () => token);
+	if (!title) return line;
+	return line.trimEnd() + (head.language ? '' : 'text') + token;
+}
+
+interface Marker { pos: number; ticks: string; opener: boolean; empty: boolean }
+export interface Block { start: number; end: number }
+
+function markers(doc: Text, from = 0, to = doc.length): Marker[] {
+	const result: Marker[] = [];
+	const first = doc.lineAt(from);
+	const last = doc.lineAt(to);
+	let pos = first.from;
+	for (const line of doc.iterLines(first.number, last.number + 1)) {
+		const m = fence.exec(line);
+		if (m?.[2]) {
+			const ticks = m[2];
+			const rest = m[3] ?? '';
+			result.push({ pos, ticks, opener: ticks[0] !== '`' || !rest.includes('`'), empty: !rest.trim() });
+		}
+		pos += line.length + 1;
+	}
+	return result;
+}
+
+// Re-read only touched lines. Pair even unsupported blocks so inner examples stay untouched.
+function refresh(old: Marker[], before: Text, doc: Text, changes: ChangeSet) {
+	const next: Marker[] = [];
+	const affected: [number, number][] = [];
+	changes.iterChangedRanges((a, b, c, d) => {
+		affected.push([before.lineAt(a).from, before.lineAt(b).to]);
+		next.push(...markers(doc, c, d));
+	});
+	for (const m of old) {
+		if (!affected.some(([a, b]) => m.pos >= a && m.pos <= b)) {
+			next.push({ ...m, pos: changes.mapPos(m.pos) });
+		}
+	}
+	return next.sort((a, b) => a.pos - b.pos).filter((m, i, all) => m.pos !== all[i - 1]?.pos);
+}
+
+function pair(items: Marker[]) {
+	const blocks: Block[] = [];
+	let open: Marker | undefined;
+	for (const m of items) {
+		if (!open) {
+			if (m.opener) open = m;
+		} else if (m.empty && m.ticks[0] === open.ticks[0] && m.ticks.length >= open.ticks.length) {
+			blocks.push({ start: open.pos, end: m.pos });
+			open = undefined;
+		}
+	}
+	return { items, blocks };
+}
+
+export const blockIndex = StateField.define({
+	create: state => pair(markers(state.doc)),
+	update: (value, tr) => tr.docChanged
+		? pair(refresh(value.items, tr.startState.doc, tr.newDoc, tr.changes)) : value
+});
+
+export function body(doc: Text, block: Block) {
+	const start = doc.lineAt(block.start).to + 1;
+	return start < block.end ? doc.sliceString(start, block.end - 1) : '';
+}
+
+// Used only on explicit insertion. Never nest a fence inside another block.
+export function inFence(source: string, start: number, end: number) {
+	const doc = Text.of(source.split('\n'));
+	const { items, blocks } = pair(markers(doc));
+	const left = doc.line(start + 1).from;
+	const right = doc.line(end + 1).from;
+	return blocks.some(b => left <= b.end && right >= b.start) ||
+		items.some(m => m.opener && m.pos <= right && m.pos > (blocks[blocks.length - 1]?.end ?? -1));
+}
+
+export function fenceSelection(code: string, language: string) {
+	const lengths = code.match(/`{3,}/g) ?? [];
+	const ticks = '`'.repeat(lengths.reduce((n, s) => Math.max(n, s.length + 1), 3));
+	const prefix = ticks + language + '\n';
+	return { value: prefix + code + (code.endsWith('\n') ? '' : '\n') + ticks };
+}
+
+// Only own numeric hl: values. Never simplify another plugin's expressions.
+const highlights = /(?:^|\s)hl:(\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*)\b(?=\s|$)/;
+export function marked(line: string, length: number) {
+	const meta = parseHeader(line)?.suffix.replace(titleToken, '') ?? '';
+	const token = highlights.exec(meta);
+	if (/(^|\s)hl[:=]/i.test(meta.replace(highlights, ''))) return null;
+	const lines = new Set<number>();
+	if (token?.[1]) {
+		for (const part of token[1].split(',')) {
+			const [start = 0, end = start] = part.split('-').map(Number);
+			if (!start || end < start || end > length) return null;
+			for (let i = start; i <= end; i++) lines.add(i);
+		}
+	}
+	return lines;
+}
+
+export function toggleLine(line: string, index: number, length: number) {
+	const lines = marked(line, length);
+	if (!lines || index < 1 || index > length) return null;
+	if (!lines.delete(index)) lines.add(index);
+	const token = lines.size ? ' hl:' + [...lines].sort((a, b) => a - b).join(',') : '';
+	const head = parseHeader(line);
+	if (!head) return null;
+	const suffix = head.suffix;
+	// Mask title contents while locating metadata, keeping character offsets stable.
+	const match = highlights.exec(suffix.replace(titleToken, s => ' '.repeat(s.length)));
+	if (match) {
+		const start = line.length - suffix.length + match.index;
+		return line.slice(0, start) + token + line.slice(start + match[0].length);
+	}
+	return line.trimEnd() + (head.language ? '' : 'text') + token;
+}

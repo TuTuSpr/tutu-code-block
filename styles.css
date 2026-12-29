@@ -1,0 +1,140 @@
+/* Keep each control local to a code block. Use the host theme for all colors. */
+.tutu-bar {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	width: 100%;
+	box-sizing: border-box;
+	padding: 0.22rem 0.38rem;
+	line-height: 1.35;
+	vertical-align: middle;
+	font-family: var(--font-interface);
+	font-size: var(--font-ui-small);
+	background: var(--background-secondary);
+	color: var(--text-muted);
+	border-radius: var(--radius-m) var(--radius-m) 0 0;
+	border-bottom: 1px solid var(--background-modifier-border);
+	user-select: none;
+	white-space: nowrap;
+}
+.tutu-bar button.tutu-control,
+.cm-line button.tutu-number {
+	font: inherit;
+	color: inherit;
+	background: transparent;
+	border: 0;
+	box-shadow: none;
+	height: auto;
+	min-width: 0;
+	cursor: pointer;
+}
+.tutu-bar button.tutu-control {
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.3rem;
+	border-radius: var(--radius-s);
+	min-height: 1.8rem;
+	padding: 0.25rem 0.4rem;
+}
+.tutu-bar .tutu-control svg {
+	width: 15px;
+	height: 15px;
+	flex-shrink: 0;
+}
+.tutu-bar .tutu-title,
+.tutu-bar button.tutu-title {
+	flex: 1 1 auto;
+	justify-content: flex-start;
+	color: var(--text-normal);
+	font-weight: var(--font-medium);
+}
+.tutu-bar .tutu-title,
+.tutu-bar .tutu-title span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.tutu-bar button.tutu-untitled { color: var(--text-faint); font-weight: normal; }
+.tutu-bar .tutu-language { font-size: var(--font-ui-smaller); }
+.tutu-bar button.tutu-control:is(:hover, :focus-visible, [aria-pressed="true"]),
+.cm-line button.tutu-number:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-accent);
+}
+.tutu-bar button[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.tutu-input { width: 100%; margin-bottom: 1em; }
+
+.markdown-source-view.mod-cm6 .cm-line.tutu-top {
+	padding: 0;
+	text-indent: 0;
+	background: var(--code-background);
+}
+.markdown-source-view.mod-cm6 .cm-line.tutu-bottom {
+	min-height: 0.4rem;
+	padding-block: 0;
+	line-height: 0.4rem;
+}
+.cm-line.tutu-top .code-block-flair { display: none; }
+.markdown-source-view.mod-cm6 .cm-line.tutu-row,
+.tutu-read-line {
+	position: relative;
+	padding-inline-start: 4.7em;
+	text-indent: 0;
+}
+.cm-line.tutu-row button.tutu-number,
+.tutu-read-line::before {
+	position: absolute;
+	inset-inline-start: 0;
+	top: 0;
+	box-sizing: border-box;
+	width: 4.2em;
+	padding: 0 0.65em 0 0;
+	text-align: right;
+	display: block;
+	color: var(--text-faint);
+	font-variant-numeric: tabular-nums;
+	user-select: none;
+	border-inline-end: 1px solid var(--background-modifier-border);
+}
+.markdown-source-view.mod-cm6 .cm-line.tutu-mark,
+.tutu-read .tutu-mark {
+	background-color: color-mix(in srgb, var(--interactive-accent) 13%, var(--code-background));
+	box-shadow: inset 3px 0 var(--interactive-accent);
+}
+.tutu-read-bar { display: flex; }
+.markdown-rendered pre.tutu-read {
+	overflow: auto;
+	resize: vertical;
+	max-height: 65vh;
+	margin-top: 0;
+	border-radius: 0 0 var(--radius-m) var(--radius-m);
+	padding-inline: 0;
+}
+.markdown-rendered pre.tutu-read.tutu-closed,
+.markdown-rendered pre.tutu-read .copy-code-button { display: none; }
+.markdown-rendered pre.tutu-read > code {
+	display: block;
+	min-width: 100%;
+	width: max-content;
+	white-space: pre;
+	padding: 0;
+}
+.markdown-rendered pre.tutu-read.tutu-wrap > code {
+	width: auto;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.tutu-read-line { display: block; padding-inline-end: 0.8em; }
+.tutu-read-line::before { content: attr(data-line); }
+@media print {
+	.tutu-bar .tutu-control { display: none; }
+	.markdown-rendered pre.tutu-read, .markdown-rendered pre.tutu-read.tutu-closed {
+		display: block;
+		overflow: visible;
+		resize: none;
+		max-height: none;
+		height: auto;
+	}
+	.markdown-rendered pre.tutu-read > code { width: auto; white-space: pre-wrap; }
+}
