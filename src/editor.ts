@@ -2,12 +2,12 @@ import { App, editorLivePreviewField, Notice } from 'obsidian';
 import { type Range, type Text } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view';
 import { foldedRanges, foldEffect, unfoldEffect } from '@codemirror/language';
-import { blockIndex, body, marked, parseHeader, toggleLine, updateHeader, type Block } from './blocks';
-import { control, copyCode, languageName, LanguagePicker, TitleDialog, tr } from './controls';
+import { blockIndex, body, marked, parseHeader, toggleLine, updateHeader } from './blocks';
+import { control, copyCode, languageName, LanguagePicker, tr } from './controls';
 
 type Header = NonNullable<ReturnType<typeof parseHeader>>;
 
-function edit(view: EditorView, doc: Text, pos: number, line: string | null) {
+function edit(view: EditorView, doc: Text, pos: number, line: string | null, focus = true) {
 	if (view.state.doc !== doc || !view.dom.isConnected) {
 		new Notice(tr('笔记已变化，请重试', 'The note changed. Try again.'));
 		return;
@@ -20,7 +20,7 @@ function edit(view: EditorView, doc: Text, pos: number, line: string | null) {
 	if (line !== old.text) {
 		view.dispatch({ changes: { from: old.from, to: old.to, insert: line }, userEvent: 'input' });
 	}
-	view.focus();
+	if (focus) view.focus();
 }
 
 class RowNumber extends WidgetType {
@@ -48,39 +48,84 @@ class RowNumber extends WidgetType {
 
 class Toolbar extends WidgetType {
 	constructor(
-		readonly app: App, readonly block: Block, readonly head: Header, readonly folded: boolean
+		readonly app: App, readonly start: number, readonly head: Header, readonly folded: boolean
 	) { super(); }
 
+	private sameControls(other: Toolbar) {
+		return this.start === other.start && this.folded === other.folded && this.head.label === other.head.label;
+	}
 	eq(other: Toolbar) {
-		return this.block.start === other.block.start && this.block.end === other.block.end
-			&& this.folded === other.folded && this.head.label === other.head.label
-			&& this.head.title === other.head.title;
+		return this.sameControls(other) && this.head.title === other.head.title;
+	}
+
+	// A blur can save the title between pointerdown and click on a neighbouring button.
+	// Retain the button and always look up the current end of the block when clicked.
+	updateDOM(dom: HTMLElement, _view: EditorView, previous: this) {
+		if (!previous || !this.sameControls(previous)) return false;
+		const input = dom.querySelector('input');
+		if (!input || input === dom.ownerDocument.activeElement) return false;
+		input.value = this.head.title;
+		return true;
 	}
 
 	toDOM(view: EditorView) {
-		const { start, end } = this.block;
+		const { start } = this;
+		const current = () => view.state.field(blockIndex).blocks.find(b => b.start === start);
 		const bar = view.dom.ownerDocument.createElement('span');
 		bar.className = 'tutu-bar';
 		const fold = control(bar, 'chevron-down',
 			this.folded ? tr('展开代码', 'Expand code') : tr('折叠代码', 'Fold code'), () => {
+				const block = current();
+				if (!block) return;
 				const { doc, selection } = view.state;
-				const range = { from: doc.lineAt(start).to, to: doc.lineAt(end).to };
-				const move = !this.folded && selection.main.head > range.from && selection.main.head <= range.to;
+				const range = { from: doc.lineAt(start).to, to: doc.lineAt(block.end).to };
+				const cursor = selection.main.head;
+				const move = !this.folded && cursor > range.from && cursor <= range.to;
+				const restore = this.folded && cursor >= start && cursor <= range.from;
 				view.dispatch({
 					effects: (this.folded ? unfoldEffect : foldEffect).of(range),
-					selection: move ? { anchor: start } : undefined
+					selection: move ? { anchor: start } : restore ? { anchor: range.from + 1 } : undefined
 				});
 				view.focus();
 			});
 		fold.setAttribute('aria-expanded', String(!this.folded));
 
-		const title = control(bar, '', tr('编辑标题', 'Edit title'), () => {
-			const doc = view.state.doc;
-			new TitleDialog(this.app, this.head.title, value =>
-				edit(view, doc, start, updateHeader(doc.lineAt(start).text, { title: value }))).open();
-		}, this.head.title || tr('添加标题', 'Add title'));
-		title.classList.add('tutu-title');
-		title.classList.toggle('tutu-untitled', !this.head.title);
+		const title = bar.createEl('input', {
+			type: 'text', cls: 'tutu-title', placeholder: tr('添加标题', 'Add title')
+		});
+		title.setAttribute('aria-label', tr('代码块标题', 'Code block title'));
+		title.value = this.head.title;
+		title.spellcheck = false;
+		let before: Text | undefined;
+		title.onfocus = () => { before = view.state.doc; };
+		title.onkeydown = event => {
+			event.stopPropagation();
+			if (event.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
+			event.preventDefault();
+			if (event.key === 'Escape') before = undefined;
+			title.blur();
+			view.focus();
+		};
+		title.onblur = () => {
+			const doc = before;
+			before = undefined;
+			if (!bar.isConnected || !current()) return;
+			const line = view.state.doc.lineAt(start).text;
+			const previous = parseHeader(line)?.title ?? '';
+			const value = title.value.trim();
+			title.value = previous;
+			if (!doc || value === previous) return;
+			const next = updateHeader(line, { title: value });
+			if (doc !== view.state.doc) {
+				new Notice(tr('笔记已变化，请重试', 'The note changed. Try again.'));
+			} else if (next === null) {
+				new Notice(value.includes('`') ? tr('标题不能包含反引号', 'Remove backticks from the title')
+					: tr('首行标题参数重复或引号不完整，已保留原文', 'Duplicate or incomplete title. Original text kept.'));
+			} else {
+				title.value = value;
+				edit(view, doc, start, next, false);
+			}
+		};
 
 		control(bar, 'chevrons-up-down', tr('更改语言', 'Change language'), () => {
 			const doc = view.state.doc;
@@ -89,7 +134,8 @@ class Toolbar extends WidgetType {
 		}, languageName(this.head.label)).classList.add('tutu-language');
 
 		control(bar, 'copy', tr('复制代码', 'Copy code'), () => {
-			void copyCode(body(view.state.doc, this.block));
+			const block = current();
+			if (block) void copyCode(body(view.state.doc, block));
 		});
 		return bar;
 	}
@@ -111,11 +157,11 @@ function decorate(view: EditorView, app: App) {
 		foldedRanges(state).between(first.to, first.to, (from, to) => {
 			if (from === first.to && to === last.to) folded = true;
 		});
-		// A cursor on the opening fence always permits editing the underlying Markdown.
-		const editing = state.selection.ranges.some(r => r.head >= first.from && r.head <= first.to);
+		// Keep the toolbar at the start of a note and when focus returns after folding.
+		const editing = state.selection.ranges.some(r => r.head > first.from && r.head < first.to);
 		if ((!editing || folded) && first.from >= viewport.from) {
-			ranges.push(Decoration.line({ class: 'tutu-top' }).range(first.from));
-			ranges.push(Decoration.replace({ widget: new Toolbar(app, block, head, folded) })
+			ranges.push(Decoration.line({ class: folded ? 'tutu-top tutu-folded' : 'tutu-top' }).range(first.from));
+			ranges.push(Decoration.replace({ widget: new Toolbar(app, block.start, head, folded) })
 				.range(first.from, first.to));
 		}
 		if (folded) continue;

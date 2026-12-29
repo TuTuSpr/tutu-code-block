@@ -1,4 +1,4 @@
-import { App, getLanguage, Modal, Notice, setIcon, Setting, SuggestModal } from 'obsidian';
+import { App, getLanguage, Notice, setIcon, SuggestModal } from 'obsidian';
 import { languages } from './blocks';
 
 export function tr(zh: string, en: string) {
@@ -27,35 +27,6 @@ export class LanguagePicker extends SuggestModal<Choice> {
 	onChooseSuggestion(choice: Choice) {
 		this.choose(choice[0]);
 	}
-}
-
-export class TitleDialog extends Modal {
-	constructor(app: App, private readonly initial: string, private readonly save: (value: string) => void) {
-		super(app);
-	}
-	onOpen() {
-		this.setTitle(tr('代码块标题', 'Code block title'));
-		const form = this.contentEl.createEl('form');
-		const input = form.createEl('input', {
-			type: 'text', cls: 'tutu-input', placeholder: tr('留空可清除标题', 'Leave blank to clear')
-		});
-		input.setAttribute('aria-label', tr('标题', 'Title'));
-		input.value = this.initial;
-		const submit = () => {
-			if (input.value.includes('`')) {
-				new Notice(tr('标题不能包含反引号', 'Remove backticks from the title'));
-				return;
-			}
-			this.close();
-			this.save(input.value);
-		};
-		form.onsubmit = event => { event.preventDefault(); submit(); };
-		new Setting(this.contentEl).addButton(button => button
-			.setButtonText(tr('保存', 'Save')).setCta().onClick(submit));
-		input.focus();
-		input.select();
-	}
-	onClose() { this.contentEl.empty(); }
 }
 
 export function control(parent: HTMLElement, icon: string, label: string, run: () => void, text?: string) {

@@ -18,7 +18,16 @@ for (const [alias, name] of Object.entries({
 })) labels.set(alias, name);
 
 const fence = /^( {0,3})(`{3,}|~{3,})(.*)$/;
-const titleToken = /(?:^|\s)title:("(?:\\.|[^"\\])*")(?=\s|$)/;
+// Read common existing title formats. Only rewrite the title token on explicit edits.
+const titleToken = /(?:^|\s)title\s*[:=](?:\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?![\w-]+[:=])[^\s"']+)|(?=\s*(?:$|[\w-]+[:=])))(?=\s|$)/i;
+const hasTitle = /(?:^|\s)title\s*[:=]/i;
+
+function decodeTitle(value: string) {
+	if (value.startsWith('"')) {
+		try { return String(JSON.parse(value)); } catch { return value.slice(1, -1); }
+	}
+	return value.startsWith("'") ? value.slice(1, -1).replace(/\\(['\\])/g, '$1') : value;
+}
 
 export function parseHeader(line: string) {
 	const match = fence.exec(line);
@@ -30,13 +39,7 @@ export function parseHeader(line: string) {
 	const label = language ? labels.get(language.toLowerCase()) : 'Plain text';
 	if (!label) return null; // Leave Mermaid, Bases, queries and other processors alone.
 	const suffix = rest.slice(first?.[0].length ?? 0);
-	const titleMatch = titleToken.exec(suffix);
-	let title = '';
-	if (titleMatch?.[1]) {
-		try {
-			title = String(JSON.parse(titleMatch[1]));
-		} catch { return null; }
-	}
+	const title = decodeTitle(titleToken.exec(suffix)?.[1] ?? '');
 	return { ticks, indent, language, label, title, suffix };
 }
 
@@ -53,7 +56,7 @@ export function updateHeader(line: string, edit: { language: string } | { title:
 	if (/[\r\n`]/.test(title)) return null;
 	// Refuse ambiguous metadata instead of inserting a second title.
 	const suffix = head.suffix;
-	if (/(^|\s)title[:=]/i.test(suffix.replace(titleToken, ''))) return null;
+	if (hasTitle.test(suffix.replace(titleToken, ''))) return null;
 	const token = title ? ' title:' + JSON.stringify(title) : '';
 	if (titleToken.test(suffix)) return line.slice(0, line.length - suffix.length)
 		+ suffix.replace(titleToken, () => token);

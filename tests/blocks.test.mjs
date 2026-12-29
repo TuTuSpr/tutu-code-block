@@ -25,7 +25,7 @@ test('language and title edits preserve indentation, fence and other options', (
 	assert.equal(updateHeader(titled, { title: '' }), next);
 	assert.equal(updateHeader('```', { language: 'sql' }), '```sql');
 	assert.equal(updateHeader('```', { title: 'Demo' }), '```text title:"Demo"');
-	assert.equal(updateHeader('```java title:a', { title: 'b' }), null);
+	assert.equal(updateHeader('```java title:a', { title: 'b' }), '```java title:"b"');
 	assert.equal(updateHeader('```sql', { title: '```' }), null);
 });
 
@@ -88,4 +88,28 @@ test('do not insert inside another block, including queries or unfinished input'
 	assert.equal(inFence(example, 4, 4), false);
 	assert.equal(inFence(example, 4, 6), true);
 	assert.equal(inFence(example, 6, 6), true);
+});
+
+test('save 123 in plain and legacy Java headers while retaining other options', () => {
+	for (const token of ['', ' title:Legacy', ' title: Legacy', ' title:""', " title='旧 标题'",
+		' title:', ' TITLE = "部署 1"', ' title=Demo.java']) {
+		const line = '```java' + token + ' hl:2';
+		const next = updateHeader(line, { title: '123' });
+		assert.equal(parseHeader(next).title, '123');
+		assert.deepEqual([...marked(next, 3)], [2]);
+		assert.equal(updateHeader(next, { title: '' }), '```java hl:2');
+	}
+});
+
+test('editing a single-quoted title keeps highlight text inside the title', () => {
+	const line = "```java title='demo hl:4 test' hl:1";
+	assert.equal(parseHeader(line).title, 'demo hl:4 test');
+	assert.equal(toggleLine(line, 2, 5), line + ',2');
+	assert.equal(updateHeader(line, { title: '新的标题' }), '```java title:"新的标题" hl:1');
+});
+
+test('refuse to overwrite duplicate or unfinished titles', () => {
+	for (const token of ['title:a title:b', 'title:"a" title = b', 'title:"broken', "title: 'broken"]) {
+		assert.equal(updateHeader('```java ' + token, { title: '123' }), null);
+	}
 });
