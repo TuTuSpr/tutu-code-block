@@ -64,7 +64,14 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-.tutu-bar input.tutu-title::placeholder { color: var(--text-faint); font-weight: normal; }
+.tutu-bar .tutu-title-label { display: contents; }
+.tutu-bar .tutu-sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
 .tutu-bar input[type="text"].tutu-title:focus {
 	max-width: 19rem;
 	margin-inline-end: auto;
@@ -90,15 +97,17 @@
 	background: var(--background-modifier-hover);
 	color: var(--text-accent);
 }
+.tutu-bar button.tutu-control[aria-expanded] { min-width: 40px; min-height: 38px; }
+.tutu-bar button[aria-expanded] svg { width: 20px; height: 20px; }
 .tutu-bar button[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .tutu-bar button.tutu-handle {
 	position: absolute;
 	z-index: 2;
 	inset-inline-start: 50%;
 	transform: translateX(-50%);
-	bottom: -5px;
-	width: 48px;
-	height: 17px;
+	bottom: -8px;
+	width: 62px;
+	height: 21px;
 	min-height: 0;
 	padding: 0;
 	border-radius: 12px;
@@ -132,10 +141,17 @@
 	background: var(--code-background);
 	--tutu-edge: var(--background-modifier-border);
 }
+/* CodeMirror measures wrapper padding. Margins aren't part of its height map. */
+.tutu-block + .tutu-block {
+	--tutu-gap: 0.85rem;
+	padding-top: var(--tutu-gap);
+	background-clip: content-box;
+}
+.markdown-rendered pre.tutu-read + .tutu-read-bar { margin-top: 0.85rem; }
 .tutu-block::after {
 	content: "";
 	position: absolute;
-	inset: 0;
+	inset: var(--tutu-gap, 0px) 0 0;
 	z-index: 1;
 	border-radius: inherit;
 	border: 1px solid var(--tutu-edge);
@@ -152,7 +168,7 @@
 	border: 0;
 	background: transparent;
 }
-.tutu-bar.tutu-compact .tutu-handle { bottom: -8px; }
+.tutu-bar.tutu-compact .tutu-handle { bottom: -11px; }
 .markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(.tutu-compact) {
 	position: relative;
 	min-height: 0;
@@ -174,7 +190,6 @@
 		--tutu-tools: 1;
 	}
 	.tutu-bar :is(.tutu-language, button.tutu-control:not([aria-expanded], .tutu-handle)),
-	.tutu-bar input.tutu-title::placeholder,
 	.tutu-bar.tutu-compact .tutu-handle {
 		opacity: var(--tutu-tools, 0);
 	}
@@ -182,10 +197,12 @@
 	.tutu-block:not(:hover, :focus-within, :has(.tutu-current)) .tutu-compact .tutu-handle { pointer-events: none; }
 }
 @media (any-pointer: coarse) {
+	.tutu-bar button.tutu-control[aria-expanded] { min-height: 44px; }
 	.tutu-bar .tutu-control svg { width: 20px; height: 20px; }
-	.tutu-bar button.tutu-handle { width: 72px; height: 25px; bottom: -5px; }
+	.tutu-bar button.tutu-handle { width: 80px; height: 27px; bottom: -5px; }
 	.tutu-bar.tutu-compact .tutu-handle { bottom: -13px; }
 	.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(.tutu-compact) { height: 14px; }
+	.markdown-source-view.mod-cm6 .cm-content .tutu-block:has(.tutu-compact) .cm-line.tutu-bottom:not(.tutu-empty) { height: 14px; }
 	.tutu-bar button.tutu-handle::before { inset-block: 4px; }
 	.tutu-bar { gap: 3px; padding-inline: 3px; }
 	.tutu-bar:has(.tutu-handle):not(.tutu-compact, :has([aria-expanded="false"])) { padding-bottom: 17px; }
@@ -197,10 +214,38 @@
 	background: var(--code-background);
 }
 .markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-bottom {
-	min-height: 0.4rem;
+	min-height: 0;
+	height: 9px;
 	padding-block: 0;
-	line-height: 0.4rem;
+	line-height: 0;
+	font-size: 0;
+	overflow: hidden;
 }
+/* Balance the bottom cap without moving wrapped continuation lines. */
+.tutu-top:not(:has(.tutu-compact)) + .tutu-row,
+.tutu-top:not(:has(.tutu-compact)) + .tutu-scroll > .tutu-row:first-child {
+	--tutu-inset: 9px;
+}
+.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-row {
+	padding-block: var(--tutu-inset, 0px) 0;
+}
+.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-empty {
+	--tutu-inset: 0px;
+	--tutu-empty-height: max(48px, 2.8em);
+	font-size: var(--code-size);
+	height: var(--tutu-empty-height);
+	min-height: var(--tutu-empty-height);
+	line-height: var(--tutu-empty-height);
+	cursor: text;
+}
+.markdown-source-view.mod-cm6 .tutu-block:has(.tutu-row.tutu-empty) .cm-line.tutu-bottom:not(.tutu-empty) { height: 0; }
+.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(.tutu-compact):has(+ .tutu-empty) { height: 0; }
+.tutu-read.tutu-read-empty > code { line-height: 48px; min-height: 48px; }
+.tutu-missing::before,
+.tutu-read > code:empty::before { content: "1"; }
+.tutu-missing::before,
+.cm-line.tutu-empty button.tutu-number { pointer-events: none; }
+.tutu-read > code:empty { position: relative; min-height: 48px; line-height: 48px; }
 /* Keep CM's fold state and shortcuts. Only replace its extra UI on our own headers. */
 .markdown-source-view.mod-cm6 .cm-line.tutu-top:has(.tutu-bar) :is(.cm-fold-indicator, .code-block-flair),
 .markdown-source-view.mod-cm6 .cm-line.tutu-folded:has(.tutu-bar) .cm-foldPlaceholder {
@@ -220,11 +265,15 @@
 	text-indent: 0 !important;
 }
 .cm-line.tutu-row button.tutu-number,
-.tutu-read-line::before {
+.tutu-read-line::before,
+.tutu-missing::before,
+.tutu-read > code:empty::before {
 	position: absolute;
 	inset-inline-start: 0;
-	top: 0;
+	top: var(--tutu-inset, 0px);
 	box-sizing: border-box;
+	height: 1lh;
+	min-height: 0;
 	width: 4.2em;
 	padding: 0 0.65em 0 0;
 	text-align: right;

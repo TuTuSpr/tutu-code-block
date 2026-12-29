@@ -78,6 +78,7 @@ export function decorateReading(el: HTMLElement, ctx: MarkdownPostProcessorConte
 		wrap.setAttribute('aria-pressed', String(pre.classList.toggle('tutu-wrap')));
 	});
 	pre.classList.add('tutu-wrap');
+	pre.classList.toggle('tutu-read-empty', !raw);
 	wrap.setAttribute('aria-pressed', 'true');
 	const originalTabIndex = pre.getAttribute('tabindex');
 	pre.tabIndex = 0;
@@ -129,7 +130,7 @@ export function decorateReading(el: HTMLElement, ctx: MarkdownPostProcessorConte
 		if (originalTabIndex === null) pre.removeAttribute('tabindex');
 		else pre.setAttribute('tabindex', originalTabIndex);
 		bar.remove();
-		pre.classList.remove('tutu-read', 'tutu-closed', 'tutu-wrap');
+		pre.classList.remove('tutu-read', 'tutu-closed', 'tutu-wrap', 'tutu-read-empty');
 		for (const span of Array.from(code.querySelectorAll(':scope > .tutu-read-line'))) {
 			span.replaceWith(...Array.from(span.childNodes));
 		}

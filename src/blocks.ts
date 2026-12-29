@@ -78,13 +78,13 @@ export function firstBlock(blocks: readonly Block[], pos: number) {
 	return lo;
 }
 
-// A closing fence has no safe body target when the two fences are adjacent.
+// Only intercept the actual closing line of a block that we render.
 export function closingBlock(doc: Text, blocks: readonly Block[], pos: number) {
 	const line = doc.lineAt(pos);
 	const block = blocks[firstBlock(blocks, line.from)];
 	if (!block || block.end !== line.from) return;
 	const first = doc.lineAt(block.start);
-	return line.number > first.number + 1 && parseHeader(first.text) ? block : undefined;
+	return parseHeader(first.text) ? block : undefined;
 }
 
 function markers(doc: Text, from = 0, to = doc.length): Marker[] {

@@ -159,9 +159,19 @@ test('bottom clicks resolve to the last body line including trailing blanks', ()
 	}
 });
 
-test('leave other renderers and fences without a body row alone', () => {
-	for (const doc of ['```mermaid\na\n```', '```java\n```', 'text\n~~~']) {
+test('leave other renderers and unmatched fences alone', () => {
+	for (const doc of ['```mermaid\na\n```', 'text\n~~~']) {
 		const state = editor(doc);
 		assert.equal(closingBlock(state.doc, state.field(blockIndex).blocks, doc.length), undefined);
+	}
+});
+
+test('a virtual first row starts before the closing fence, including at EOF', () => {
+	for (const doc of ['```java\n```', '~~~sql title:"Empty"\n~~~\nnext']) {
+		const state = editor(doc);
+		const last = state.doc.line(2);
+		const block = closingBlock(state.doc, state.field(blockIndex).blocks, last.to);
+		assert.equal(body(state.doc, block), '');
+		assert.deepEqual(codeRange(state.doc, block), { from: last.from, to: last.from });
 	}
 });

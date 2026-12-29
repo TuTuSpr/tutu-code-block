@@ -119,10 +119,10 @@ class Toolbar extends WidgetType {
 			});
 		fold.setAttribute('aria-expanded', String(!this.folded));
 
-		const title = bar.createEl('input', {
-			type: 'text', cls: 'tutu-title', placeholder: tr('请输入代码块名称', 'Enter a code block title')
-		});
-		title.setAttribute('aria-label', tr('代码块标题', 'Code block title'));
+		// Obsidian turns aria-label into a tooltip. Use a native label instead.
+		const label = bar.createEl('label', { cls: 'tutu-title-label' });
+		label.createSpan({ text: tr('代码块标题', 'Code block title') }).className = 'tutu-sr';
+		const title = label.createEl('input', { type: 'text', cls: 'tutu-title' });
 		title.value = this.head.title;
 		title.spellcheck = false;
 		let before: Text | undefined;
@@ -179,19 +179,71 @@ class Toolbar extends WidgetType {
 	}
 }
 
-// Redirect single clicks in the bottom padding, never drag selections,
-// keyboard navigation, source mode, or the user's edits.
+// Only inspect the rendered block on a click. The document offset alone
+// cannot tell bottom padding from blank space after the final block.
+function clickBoundary(view: EditorView, event: MouseEvent) {
+	if (event.button || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
+		event.detail > 1 || event.defaultPrevented) return;
+	const { state } = view;
+	if (!state.field(editorLivePreviewField, false) || state.readOnly || !state.facet(EditorView.editable) ||
+		!state.selection.main.empty) return;
+	const target = event.target as HTMLElement;
+	if (!target.closest || target.closest('button, input, a, .tutu-bar, .cm-gutters')) return;
+	const { doc } = state;
+	const blocks = state.field(blockIndex).blocks;
+	const bottom = target.closest('.tutu-bottom');
+	if (bottom) {
+		const line = doc.lineAt(view.posAtDOM(bottom));
+		const block = blocks[firstBlock(blocks, line.from)];
+		if (!block || block.end !== line.from) return;
+		view.dispatch({ selection: { anchor: codeRange(doc, block).to }, userEvent: 'select.pointer' });
+	} else {
+		if (target !== view.contentDOM && !target.contains(view.contentDOM)) return;
+		const last = blocks[blocks.length - 1];
+		if (!last || last.end !== doc.line(doc.lines).from || view.viewport.to < doc.length ||
+			!parseHeader(doc.lineAt(last.start).text)) return;
+		const frame = view.contentDOM.querySelector('.tutu-block:last-child');
+		if (!frame || event.clientY < frame.getBoundingClientRect().bottom) return;
+		view.dispatch({ changes: { from: doc.length, insert: '\n' },
+			selection: { anchor: doc.length + 1 }, userEvent: 'input.tutu' });
+	}
+	view.focus();
+}
+
+// Keep keyboard navigation off invisible closing markers. A nonempty
+// selection must be left alone, including selecting the whole note.
 export const skipClosingFence = EditorState.transactionFilter.of(tr => {
-	if (!tr.isUserEvent('select.pointer') || tr.docChanged || !tr.selection ||
-		tr.selection.ranges.length !== 1 || !tr.selection.main.empty) return tr;
 	const state = tr.startState;
 	if (!state.field(editorLivePreviewField, false)) return tr;
-	const block = closingBlock(state.doc, state.field(blockIndex).blocks, tr.selection.main.head);
+	const blocks = state.field(blockIndex).blocks;
+	if (tr.docChanged) {
+		// With adjacent fences a visual line 1 is just before the closing
+		// marker. Materialize its line break only on the first insertion.
+		const pos = state.selection.main.head;
+		if (!tr.isUserEvent('input') || !state.selection.main.empty ||
+			state.selection.ranges.length !== 1 || state.doc.lineAt(pos).from !== pos) return tr;
+		const empty = closingBlock(state.doc, blocks, pos);
+		if (!empty || empty.end !== state.doc.lineAt(empty.start).to + 1) return tr;
+		let inserted = 0;
+		tr.changes.iterChangedRanges((from, to, start, end) => {
+			if (from === pos && to === pos) inserted = end - start;
+		});
+		if (!inserted) return tr;
+		const anchor = pos + inserted;
+		return [tr, { sequential: true, changes: { from: anchor, insert: '\n' }, selection: { anchor } }];
+	}
+	if (!tr.selection || tr.selection.ranges.length !== 1 || !tr.selection.main.empty) return tr;
+	const block = closingBlock(state.doc, blocks, tr.selection.main.head);
 	if (!block || isFolded(state, block)) return tr;
-	return [tr, { selection: { anchor: block.end - 1 } }];
+	if (state.doc.lineAt(block.start).to + 1 === block.end) {
+		return [tr, { selection: { anchor: block.end } }];
+	}
+	const end = state.doc.lineAt(block.end).to;
+	const forward = !tr.isUserEvent('select.pointer') && state.selection.main.head < block.end;
+	return [tr, { selection: { anchor: forward && end < state.doc.length ? end + 1 : block.end - 1 } }];
 });
 
-const frame = BlockWrapper.create({ tagName: 'div', attributes: { class: 'tutu-block' }, rank: 1 });
+const frame = BlockWrapper.create({ tagName: 'div', attributes: { class: 'tutu-block' } });
 const scroll = BlockWrapper.create({ tagName: 'div', attributes: { class: 'tutu-scroll' } });
 const noWrappers = BlockWrapper.set([]);
 
@@ -220,7 +272,7 @@ function decorate(view: EditorView, app: App) {
 		const folded = isFolded(state, block);
 		const wrap = !state.field(unwrapped).has(first.from);
 		wrappers.push(frame.range(first.from, last.to));
-		if (!wrap && !folded && first.to + 1 < last.from) {
+		if (!wrap && !folded && first.to + 2 < last.from) {
 			wrappers.push(scroll.range(first.to + 1, last.from - 1));
 		}
 		if (first.from >= viewport.from) {
@@ -229,48 +281,49 @@ function decorate(view: EditorView, app: App) {
 			ranges.push(Decoration.line({ class: active === block ? top + ' tutu-current' : top }).range(first.from));
 			// Stay outside the native replacement that hides inactive Markdown fences.
 			ranges.push(Decoration.widget({ widget: bar, side: -10 }).range(first.from));
-			const editing = state.selection.ranges.some(r => r.head > first.from && r.head < first.to);
-			if (!editing || folded) ranges.push(Decoration.replace({}).range(first.from, first.to));
+			ranges.push(Decoration.replace({}).range(first.from, first.to));
 		}
 		if (folded) continue;
 		const count = last.number - first.number - 1;
+		const empty = count === 1 && first.to + 2 === last.from;
 		const highlights = marked(first.text, count);
 		const min = Math.max(first.number + 1, doc.lineAt(viewport.from).number);
 		const max = Math.min(last.number - 1, doc.lineAt(viewport.to).number);
 		for (let i = min; i <= max; i++) {
 			const n = i - first.number;
 			const pos = doc.line(i).from;
-			ranges.push(Decoration.line({ class: highlights?.has(n) ? 'tutu-row tutu-mark' : 'tutu-row' }).range(pos));
+			const row = highlights?.has(n) ? 'tutu-row tutu-mark' : 'tutu-row';
+			ranges.push(Decoration.line({ class: empty ? row + ' tutu-empty' : row }).range(pos));
 			ranges.push(Decoration.widget({ widget: new RowNumber(first.from, n, count), side: -1 }).range(pos));
 		}
-		if (last.from <= viewport.to && !state.selection.ranges.some(r => r.head >= last.from && r.head <= last.to)) {
-			ranges.push(Decoration.line({ class: 'tutu-bottom' }).range(last.from));
+		if (last.from <= viewport.to) {
+			const bottom = !count ? 'tutu-bottom tutu-empty tutu-missing' : 'tutu-bottom';
+			ranges.push(Decoration.line({ class: bottom }).range(last.from));
 			ranges.push(Decoration.replace({}).range(last.from, last.to));
 		}
 	}
 	return { decorations: Decoration.set(ranges, true), wrappers: BlockWrapper.set(wrappers) };
 }
 
-// Only the actual fences switch between source and preview as the caret moves.
-function atFence(state: EditorState) {
-	return state.selection.ranges.some(r => /^( {0,3})(`{3}|~{3})/.test(state.doc.lineAt(r.head).text));
-}
-
 export function liveBlocks(app: App) {
-	return ViewPlugin.define(view => ({
-		layout: decorate(view, app),
-		update(update) {
-			if (update.docChanged || update.viewportChanged ||
-				(update.selectionSet && (currentBlock(update.startState) !== currentBlock(update.state) ||
-					atFence(update.startState) || atFence(update.state))) ||
-				update.startState.field(hiddenHeaders, false) !== update.state.field(hiddenHeaders, false) ||
-				update.startState.field(unwrapped, false) !== update.state.field(unwrapped, false) ||
-				foldedRanges(update.startState) !== foldedRanges(update.state) ||
-				update.startState.field(editorLivePreviewField, false) !== update.state.field(editorLivePreviewField, false)) {
-				this.layout = decorate(update.view, app);
+	return ViewPlugin.define(view => {
+		const click = (event: MouseEvent) => clickBoundary(view, event);
+		view.scrollDOM.addEventListener('click', click);
+		return {
+			destroy() { view.scrollDOM.removeEventListener('click', click); },
+			layout: decorate(view, app),
+			update(update) {
+				if (update.docChanged || update.viewportChanged ||
+					(update.selectionSet && currentBlock(update.startState) !== currentBlock(update.state)) ||
+					update.startState.field(hiddenHeaders, false) !== update.state.field(hiddenHeaders, false) ||
+					update.startState.field(unwrapped, false) !== update.state.field(unwrapped, false) ||
+					foldedRanges(update.startState) !== foldedRanges(update.state) ||
+					update.startState.field(editorLivePreviewField, false) !== update.state.field(editorLivePreviewField, false)) {
+					this.layout = decorate(update.view, app);
+				}
 			}
-		}
-	}), {
+		};
+	}, {
 		decorations: value => value.layout.decorations,
 		provide: plugin => EditorView.blockWrappers.of(view => view.plugin(plugin)?.layout.wrappers ?? noWrappers)
 	});
