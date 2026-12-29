@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EditorState } from '@codemirror/state';
-import { blockIndex, body, closingBlock, codeRange, firstBlock, fenceSelection, inFence, marked, parseHeader, toggleLine, updateHeader } from '../src/blocks.ts';
+import { blockIndex, body, closingBlock, codeRange, firstBlock, fenceSelection, inFence, isBlankCodeLine, marked, parseHeader, toggleLine, updateHeader } from '../src/blocks.ts';
 
 function editor(doc) {
 	return EditorState.create({ doc, extensions: [blockIndex] });
@@ -174,4 +174,17 @@ test('a virtual first row starts before the closing fence, including at EOF', ()
 		assert.equal(body(state.doc, block), '');
 		assert.deepEqual(codeRange(state.doc, block), { from: last.from, to: last.from });
 	}
+});
+
+test('only blank body lines in enhanced blocks need code-side caret alignment', () => {
+	const state = editor([
+		'', '```java', '', 'foo', '', 'bar', '', '```', '',
+		'```text', '', '```', '```sql', '```', '```mermaid', '', '```', ''
+	].join('\n'));
+	const blocks = state.field(blockIndex).blocks;
+	const aligned = [];
+	for (let n = 1; n <= state.doc.lines; n++) {
+		if (isBlankCodeLine(state.doc, blocks, state.doc.line(n).from)) aligned.push(n);
+	}
+	assert.deepEqual(aligned, [3, 5, 7, 11]);
 });

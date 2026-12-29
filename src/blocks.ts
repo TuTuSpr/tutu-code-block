@@ -78,6 +78,12 @@ export function firstBlock(blocks: readonly Block[], pos: number) {
 	return lo;
 }
 
+export function isBlankCodeLine(doc: Text, blocks: readonly Block[], pos: number) {
+	if (doc.lineAt(pos).length) return false;
+	const block = blocks[firstBlock(blocks, pos)];
+	return !!block && block.start < pos && pos < block.end && !!parseHeader(doc.lineAt(block.start).text);
+}
+
 // Only intercept the actual closing line of a block that we render.
 export function closingBlock(doc: Text, blocks: readonly Block[], pos: number) {
 	const line = doc.lineAt(pos);

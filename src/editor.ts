@@ -1,8 +1,8 @@
 import { App, editorLivePreviewField, Notice } from 'obsidian';
-import { EditorState, Prec, type Range, type Text } from '@codemirror/state';
+import { EditorSelection, EditorState, Prec, type Range, type Text } from '@codemirror/state';
 import { BlockWrapper, Decoration, EditorView, keymap, ViewPlugin, WidgetType } from '@codemirror/view';
 import { foldedRanges, foldEffect, unfoldEffect } from '@codemirror/language';
-import { blockIndex, body, closingBlock, codeRange, firstBlock, marked, parseHeader, toggleLine, updateHeader } from './blocks';
+import { blockIndex, body, closingBlock, codeRange, firstBlock, isBlankCodeLine, marked, parseHeader, toggleLine, updateHeader } from './blocks';
 import { control, copyCode, headerHandle, languageName, LanguagePicker, touchControls, tr } from './controls';
 
 import { folded as isFolded } from './folds';
@@ -64,6 +64,13 @@ class RowNumber extends WidgetType {
 	}
 }
 
+// Older WebViews do not yet size text inputs to their content.
+function sizeTitle(input: HTMLInputElement) {
+	if (!input.ownerDocument.defaultView?.CSS.supports('field-sizing', 'content')) {
+		input.size = input.value.replace(/[^\x20-\x7e]/g, 'xx').length + 1;
+	}
+}
+
 class Toolbar extends WidgetType {
 	constructor(
 		readonly app: App, readonly start: number, readonly head: Header, readonly folded: boolean, readonly wrap: boolean, readonly hidden: boolean
@@ -83,6 +90,7 @@ class Toolbar extends WidgetType {
 		const input = dom.querySelector('input');
 		if (!input || input === dom.ownerDocument.activeElement) return false;
 		input.value = this.head.title;
+		sizeTitle(input);
 		return true;
 	}
 
@@ -125,6 +133,8 @@ class Toolbar extends WidgetType {
 		const title = label.createEl('input', { type: 'text', cls: 'tutu-title' });
 		title.value = this.head.title;
 		title.spellcheck = false;
+		sizeTitle(title);
+		title.oninput = () => sizeTitle(title);
 		let before: Text | undefined;
 		title.onfocus = () => { before = view.state.doc; };
 		title.onkeydown = event => {
@@ -143,6 +153,7 @@ class Toolbar extends WidgetType {
 			const previous = parseHeader(line)?.title ?? '';
 			const value = title.value.trim();
 			title.value = previous;
+			sizeTitle(title);
 			if (!doc || value === previous) return;
 			const next = updateHeader(line, { title: value });
 			if (doc !== view.state.doc) {
@@ -152,6 +163,7 @@ class Toolbar extends WidgetType {
 					: tr('首行标题参数重复或引号不完整，已保留原文', 'Duplicate or incomplete title. Original text kept.'));
 			} else {
 				title.value = value;
+				sizeTitle(title);
 				edit(view, doc, start, next, false);
 			}
 		};
@@ -192,7 +204,11 @@ function clickBoundary(view: EditorView, event: MouseEvent) {
 	const { doc } = state;
 	const blocks = state.field(blockIndex).blocks;
 	const bottom = target.closest('.tutu-bottom');
-	if (bottom) {
+	if (target.classList.contains('tutu-empty-space')) {
+		const row = target.querySelector('.tutu-empty');
+		if (!row) return;
+		view.dispatch({ selection: { anchor: view.posAtDOM(row) }, userEvent: 'select.pointer' });
+	} else if (bottom) {
 		const line = doc.lineAt(view.posAtDOM(bottom));
 		const block = blocks[firstBlock(blocks, line.from)];
 		if (!block || block.end !== line.from) return;
@@ -233,7 +249,14 @@ export const skipClosingFence = EditorState.transactionFilter.of(tr => {
 		return [tr, { sequential: true, changes: { from: anchor, insert: '\n' }, selection: { anchor } }];
 	}
 	if (!tr.selection || tr.selection.ranges.length !== 1 || !tr.selection.main.empty) return tr;
-	const block = closingBlock(state.doc, blocks, tr.selection.main.head);
+	const { head, assoc } = tr.selection.main;
+	// A tap on a blank line can attach the caret to the number widget
+	// on its left. Use the code side of the same document position.
+	if (assoc < 0 && isBlankCodeLine(state.doc, blocks, head)) {
+		const caret = EditorSelection.cursor(head, 1, undefined, tr.selection.main.goalColumn);
+		return [tr, { selection: EditorSelection.create([caret]) }];
+	}
+	const block = closingBlock(state.doc, blocks, head);
 	if (!block || isFolded(state, block)) return tr;
 	if (state.doc.lineAt(block.start).to + 1 === block.end) {
 		return [tr, { selection: { anchor: block.end } }];
@@ -244,6 +267,7 @@ export const skipClosingFence = EditorState.transactionFilter.of(tr => {
 });
 
 const frame = BlockWrapper.create({ tagName: 'div', attributes: { class: 'tutu-block' } });
+const emptySpace = BlockWrapper.create({ tagName: 'div', attributes: { class: 'tutu-empty-space' } });
 const scroll = BlockWrapper.create({ tagName: 'div', attributes: { class: 'tutu-scroll' } });
 const noWrappers = BlockWrapper.set([]);
 
@@ -286,6 +310,7 @@ function decorate(view: EditorView, app: App) {
 		if (folded) continue;
 		const count = last.number - first.number - 1;
 		const empty = count === 1 && first.to + 2 === last.from;
+		if (!count || empty) wrappers.push(emptySpace.range(first.to + 1, last.to));
 		const highlights = marked(first.text, count);
 		const min = Math.max(first.number + 1, doc.lineAt(viewport.from).number);
 		const max = Math.min(last.number - 1, doc.lineAt(viewport.to).number);

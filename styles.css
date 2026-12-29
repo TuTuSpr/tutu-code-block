@@ -64,7 +64,23 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
-.tutu-bar .tutu-title-label { display: contents; }
+/* Bound the field by the available gap between the fold button and tools. */
+.tutu-bar .tutu-title-label {
+	display: flex;
+	flex: 1 1 0;
+	min-width: 0;
+	pointer-events: none;
+}
+.tutu-bar .tutu-title-label input[type="text"].tutu-title {
+	box-sizing: border-box;
+	flex: 0 1 auto;
+	width: auto;
+	min-width: min(33.333cqi, 100%);
+	max-width: 100%;
+	border-radius: var(--radius-s);
+	field-sizing: content;
+	pointer-events: auto;
+}
 .tutu-bar .tutu-sr {
 	position: absolute;
 	width: 1px;
@@ -73,8 +89,6 @@
 	clip-path: inset(50%);
 }
 .tutu-bar input[type="text"].tutu-title:focus {
-	max-width: 19rem;
-	margin-inline-end: auto;
 	outline: 1px solid var(--interactive-accent);
 	background: var(--background-primary);
 	text-overflow: clip;
@@ -100,12 +114,13 @@
 .tutu-bar button.tutu-control[aria-expanded] { min-width: 40px; min-height: 38px; }
 .tutu-bar button[aria-expanded] svg { width: 20px; height: 20px; }
 .tutu-bar button[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.tutu-bar:has(.tutu-handle):not(.tutu-compact) { padding-bottom: 9px; }
 .tutu-bar button.tutu-handle {
 	position: absolute;
 	z-index: 2;
 	inset-inline-start: 50%;
 	transform: translateX(-50%);
-	bottom: -8px;
+	bottom: -10px;
 	width: 62px;
 	height: 21px;
 	min-height: 0;
@@ -199,13 +214,13 @@
 @media (any-pointer: coarse) {
 	.tutu-bar button.tutu-control[aria-expanded] { min-height: 44px; }
 	.tutu-bar .tutu-control svg { width: 20px; height: 20px; }
-	.tutu-bar button.tutu-handle { width: 80px; height: 27px; bottom: -5px; }
+	.tutu-bar button.tutu-handle { width: 80px; height: 27px; bottom: -9px; }
 	.tutu-bar.tutu-compact .tutu-handle { bottom: -13px; }
 	.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(.tutu-compact) { height: 14px; }
-	.markdown-source-view.mod-cm6 .cm-content .tutu-block:has(.tutu-compact) .cm-line.tutu-bottom:not(.tutu-empty) { height: 14px; }
+	.markdown-source-view.mod-cm6 .cm-content .tutu-block:has(.tutu-compact) > .cm-line.tutu-bottom:not(.tutu-empty) { height: 14px; }
 	.tutu-bar button.tutu-handle::before { inset-block: 4px; }
 	.tutu-bar { gap: 3px; padding-inline: 3px; }
-	.tutu-bar:has(.tutu-handle):not(.tutu-compact, :has([aria-expanded="false"])) { padding-bottom: 17px; }
+	.tutu-bar:has(.tutu-handle):not(.tutu-compact, :has([aria-expanded="false"])) { padding-bottom: 18px; }
 }
 
 .markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top {
@@ -213,7 +228,7 @@
 	text-indent: 0;
 	background: var(--code-background);
 }
-.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-bottom {
+.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-bottom:not(.tutu-empty) {
 	min-height: 0;
 	height: 9px;
 	padding-block: 0;
@@ -229,23 +244,22 @@
 .markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-row {
 	padding-block: var(--tutu-inset, 0px) 0;
 }
-.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-empty {
-	--tutu-inset: 0px;
-	--tutu-empty-height: max(48px, 2.8em);
-	font-size: var(--code-size);
-	height: var(--tutu-empty-height);
-	min-height: var(--tutu-empty-height);
-	line-height: var(--tutu-empty-height);
+/* Only the wrapper enlarges the hit area. The editor measures a normal line
+   for the caret, including when the closing fence stands in for line 1. */
+.tutu-empty-space {
+	padding-block: 14px;
 	cursor: text;
 }
-.markdown-source-view.mod-cm6 .tutu-block:has(.tutu-row.tutu-empty) .cm-line.tutu-bottom:not(.tutu-empty) { height: 0; }
-.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(.tutu-compact):has(+ .tutu-empty) { height: 0; }
-.tutu-read.tutu-read-empty > code { line-height: 48px; min-height: 48px; }
+.markdown-source-view.mod-cm6 .cm-content .tutu-empty-space .cm-line.tutu-empty {
+	padding-block: 0;
+}
+.markdown-source-view.mod-cm6 .cm-content .tutu-empty-space .cm-line.tutu-bottom:not(.tutu-empty) { height: 0; }
+.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(.tutu-compact):has(+ .tutu-empty-space) { height: 0; }
 .tutu-missing::before,
 .tutu-read > code:empty::before { content: "1"; }
 .tutu-missing::before,
 .cm-line.tutu-empty button.tutu-number { pointer-events: none; }
-.tutu-read > code:empty { position: relative; min-height: 48px; line-height: 48px; }
+.tutu-read > code:empty { position: relative; }
 /* Keep CM's fold state and shortcuts. Only replace its extra UI on our own headers. */
 .markdown-source-view.mod-cm6 .cm-line.tutu-top:has(.tutu-bar) :is(.cm-fold-indicator, .code-block-flair),
 .markdown-source-view.mod-cm6 .cm-line.tutu-folded:has(.tutu-bar) .cm-foldPlaceholder {
@@ -258,7 +272,7 @@
 }
 /* Obsidian applies padding-inline to HyperMD-codeblock and can set inline hanging
    indents. Reserve a real column even on wrapped rows and indented code. */
-.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-row,
+.markdown-source-view.mod-cm6 .cm-content .cm-line:is(.tutu-row, .tutu-missing),
 .tutu-read-line {
 	position: relative;
 	padding-inline-start: 4.7em !important;
@@ -310,6 +324,12 @@
 	white-space: pre;
 	padding: 0;
 }
+.markdown-rendered pre.tutu-read.tutu-read-empty > code {
+	min-height: 1lh;
+	box-sizing: content-box;
+	padding-block: 14px;
+}
+.markdown-rendered pre.tutu-read.tutu-read-empty > code:empty::before { top: 14px; }
 .markdown-rendered pre.tutu-read.tutu-wrap > code {
 	width: auto;
 	white-space: pre-wrap;
