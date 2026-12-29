@@ -54,6 +54,7 @@ export function rememberFolds(app: App) {
 				if (!this.alive || path !== this.path) return;
 				const { state } = this.view;
 				const saved = folds(app, path).load();
+				if (!Object.keys(saved).length) return;
 				const effects = [];
 				let anchor: number | undefined;
 				for (const block of state.field(blockIndex).blocks) {

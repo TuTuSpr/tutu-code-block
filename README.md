@@ -2,7 +2,7 @@
 
 Use a compact toolbar in Obsidian Live Preview to choose a language, name a code block, fold it or copy just its contents. Click a line number to highlight the line. Notes remain Markdown.
 
-**0.2.0 · Preview · Obsidian 1.16.0+**  
+**0.2.1 · Preview · Obsidian 1.16.0+**  
 [中文使用说明](#中文使用说明) · [Releases](https://github.com/TuTuSpr/tutu-code-block/releases) · [Example note](Example.md)
 
 ## Try it
@@ -11,8 +11,9 @@ Use a compact toolbar in Obsidian Live Preview to choose a language, name a code
 2. Reopen the vault and enable **TuTu Code Block** in **Settings → Community plugins**. Keep other code block enhancers off while testing.
 3. In Live Preview, use the command palette to run **TuTu Code Block: Insert code block with language**. Select text first to wrap it, or start on an empty line. You can also use Obsidian's built-in slash commands.
 4. Click a language to change it. Edit the title in place. Press Enter or click away to save, Escape to cancel, or clear it to remove it. Click the arrow to fold. Click a line number to toggle its highlight. Copy excludes the header, line numbers and Markdown fences.
-5. Wrap is on by default. Turn it off for a horizontal scrollbar on long lines, or swipe within the block on mobile. The header stays in place. Use Ctrl+A (Cmd+A on macOS) inside the code or tap Select code. The rest of the note is unaffected.
-6. In Reading view, resize a tall block using the lower corner on desktop. Switch to Source mode to see the underlying Markdown. The opening or closing fence can also appear when the caret is on it.
+5. Wrap is on by default. Turn it off for a horizontal scrollbar on long lines, or swipe within the block on mobile. The header and line numbers stay in place. Use Ctrl+A (Cmd+A on macOS) in the code, or tap Select code on touch devices. Copy writes to the clipboard without changing the selection.
+6. Use the small center arrow below the toolbar to hide or restore that header for this view. A folded block keeps its header so you can reopen it.
+7. In Reading view, resize a tall block using the lower corner on desktop. Switch to Source mode to see the underlying Markdown. The opening or closing fence can also appear when the caret is on it.
 
 ## 中文使用说明
 
@@ -30,8 +31,9 @@ Use a compact toolbar in Obsidian Live Preview to choose a language, name a code
 - **插入**　在实时预览下按 Ctrl+P，搜索 TuTu，选择「插入代码块并选择语言」。可以先选中多行文字，也可以从空行开始。已启用核心插件「斜杠命令」时，也可以输入 `/` 搜索命令。
 - **编辑**　点块头的语言标签搜索 Java、Shell 或 SQL。点击标题栏直接输入，回车或点击别处保存，Esc 取消，清空后回车可移除标题。光标进入首尾标记行时可直接修改 Markdown。
 - **操作**　点击行号切换重点行，点击箭头折叠或展开，光标移到其他段落时仍可操作标题栏。复制按钮只复制代码正文，保留缩进。
-- **换行**　实时预览和阅读视图默认开启自动换行。按换行图标可单独关闭，长行可在块内拖动滚动条，手机可横滑。宽度跟随所在编辑栏。
-- **全选**　光标在代码正文时按 Ctrl+A（Mac 用 Cmd+A），或点块头的全选图标。手机也能用全选按钮。普通段落保留系统全选。
+- **换行**　实时预览和阅读视图默认开启自动换行。按换行图标可单独关闭，长行可在块内拖动滚动条，手机可横滑。行号和标题栏保持在原位，宽度跟随所在编辑栏。
+- **隐藏标题栏**　单击标题栏下沿中央的小箭头，再次点击恢复。仅对当前视图里的这个块生效，不写入笔记。折叠时保留标题栏，方便展开。
+- **全选**　光标在代码正文时按 Ctrl+A（Mac 用 Cmd+A）可选中整块正文，方便替换。触屏设备还提供全选按钮。普通段落保留系统全选。
 - **记忆**　折叠状态按设备、库和笔记保存。不会改动正文或在设备之间同步折叠偏好。重命名文件、外部调整位置或改写代码后可能需重新折叠。
 - **阅读**　点击换行图标切换长行显示方式。桌面端可从代码区右下角拖动高度。切换源码模式可查看笔记实际保存的内容。
 - **停用**　关闭插件即可恢复原生编辑。代码正文仍是普通 Markdown，标题和重点行参数会保留在首行。无需转换笔记。
@@ -54,8 +56,8 @@ class Greeting {
 
 - Title and numeric highlights use optional fence metadata. They are saved only after you edit them. Highlights refer to line numbers, so check them after inserting or deleting lines. Other readers may ignore metadata. Wrap and resize are temporary view choices. Fold state is stored per device and vault, keyed by note path, line and a content fingerprint. Renames and external edits may reset it.
 - The preview targets ordinary top-level, closed backtick or tilde fences. Unknown languages and special processors such as Mermaid, Dataview and Bases keep their native behavior. Nested lists, quotes, callouts and mixed renderer plugins are outside the preview scope.
-- Syntax colors and indentation follow Obsidian. Editing and reading colors may differ. Manual height adjustment is limited to desktop Reading view. Vue highlighting depends on host language support. No code execution, formatting service or independent editor.
-- 仅支持普通顶层、已闭合的代码块。高亮按行号保存，增删行后请检查位置。保留原生高亮和缩进，暂不提供代码运行、自动格式化或局部折叠。Vue 等语言的高亮效果取决于宿主。手机真机兼容性待验证。
+- Syntax colors and indentation follow Obsidian. Editing and reading colors may differ. Manual height adjustment is limited to desktop Reading view. When Vue has no native tokens in Reading view, blocks up to 100,000 UTF-16 code units use the available Vue or markup grammar from Obsidian’s Prism. Vue expressions may have limited coloring. No code execution, formatting service or independent editor.
+- 仅支持普通顶层、已闭合的代码块。高亮按行号保存，增删行后请检查位置。保留原生高亮和缩进，暂不提供代码运行、自动格式化或局部折叠。阅读视图下，若 Vue 没有原生着色且长度不超过 10 万个 UTF-16 代码单元，插件会尝试使用内置 Prism 的 Vue 或标记语言语法补色，模板表达式可能仅部分着色。手机真机兼容性待验证。
 
 ## Privacy
 

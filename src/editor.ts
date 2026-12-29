@@ -1,19 +1,20 @@
 import { App, editorLivePreviewField, Notice } from 'obsidian';
-import { Prec, type Range, type Text } from '@codemirror/state';
+import { type EditorState, Prec, type Range, type Text } from '@codemirror/state';
 import { Decoration, EditorView, keymap, ViewPlugin, WidgetType } from '@codemirror/view';
 import { foldedRanges, foldEffect, unfoldEffect } from '@codemirror/language';
-import { blockIndex, body, codeRange, marked, parseHeader, toggleLine, updateHeader } from './blocks';
-import { control, copyCode, languageName, LanguagePicker, tr } from './controls';
+import { blockIndex, body, codeRange, firstBlock, marked, parseHeader, toggleLine, updateHeader } from './blocks';
+import { control, copyCode, headerHandle, languageName, LanguagePicker, touchControls, tr } from './controls';
 
 import { folded as isFolded } from './folds';
-import { toggleWrap, unwrapped } from './wrap';
+import { hiddenHeaders, toggleHeader, toggleWrap, unwrapped } from './wrap';
 
 function selectCode(view: EditorView, start?: number) {
 	const { state } = view;
 	const { from, to } = state.selection.main;
-	const block = state.field(blockIndex).blocks.find(b => start !== undefined ? b.start === start :
-		from > state.doc.lineAt(b.start).to && to < b.end);
-	if (!block || !parseHeader(state.doc.lineAt(block.start).text) || isFolded(state, block)) return false;
+	const blocks = state.field(blockIndex).blocks;
+	const block = blocks[firstBlock(blocks, start ?? from)];
+	if (!block || (start !== undefined ? start !== block.start : from <= state.doc.lineAt(block.start).to || to >= block.end)) return false;
+	if (!parseHeader(state.doc.lineAt(block.start).text) || isFolded(state, block)) return false;
 	const range = codeRange(state.doc, block);
 	view.dispatch({ selection: { anchor: range.from, head: range.to }, userEvent: 'select' });
 	view.focus();
@@ -65,11 +66,11 @@ class RowNumber extends WidgetType {
 
 class Toolbar extends WidgetType {
 	constructor(
-		readonly app: App, readonly start: number, readonly head: Header, readonly folded: boolean, readonly wrap: boolean
+		readonly app: App, readonly start: number, readonly head: Header, readonly folded: boolean, readonly wrap: boolean, readonly hidden: boolean
 	) { super(); }
 
 	private sameControls(other: Toolbar) {
-		return this.start === other.start && this.folded === other.folded && this.wrap === other.wrap && this.head.label === other.head.label;
+		return this.hidden === other.hidden && this.start === other.start && this.folded === other.folded && this.wrap === other.wrap && this.head.label === other.head.label;
 	}
 	eq(other: Toolbar) {
 		return this.sameControls(other) && this.head.title === other.head.title;
@@ -87,9 +88,20 @@ class Toolbar extends WidgetType {
 
 	toDOM(view: EditorView) {
 		const { start } = this;
-		const current = () => view.state.field(blockIndex).blocks.find(b => b.start === start);
+		const current = () => {
+			const blocks = view.state.field(blockIndex).blocks;
+			const block = blocks[firstBlock(blocks, start)];
+			return block?.start === start ? block : undefined;
+		};
 		const bar = view.dom.ownerDocument.createElement('span');
 		bar.className = 'tutu-bar';
+		if (!this.folded) {
+			headerHandle(bar, this.hidden, () => {
+				view.dispatch({ effects: toggleHeader.of(start) });
+				view.requestMeasure();
+			});
+			if (this.hidden) return bar;
+		}
 		const fold = control(bar, 'chevron-down',
 			this.folded ? tr('展开代码', 'Expand code') : tr('折叠代码', 'Fold code'), () => {
 				const block = current();
@@ -155,7 +167,7 @@ class Toolbar extends WidgetType {
 			view.requestMeasure();
 		});
 		wrap.setAttribute('aria-pressed', String(this.wrap));
-		if (!this.folded) {
+		if (!this.folded && touchControls(bar)) {
 			control(bar, 'text-select', tr('全选代码', 'Select code'), () => selectCode(view, start))
 				.classList.add('tutu-select');
 		}
@@ -172,8 +184,9 @@ function decorate(view: EditorView, app: App) {
 	if (!state.field(editorLivePreviewField, false)) return Decoration.none;
 	const doc = state.doc;
 	const ranges: Range<Decoration>[] = [];
-	for (const block of state.field(blockIndex).blocks) {
-		if (block.end < viewport.from) continue;
+	const blocks = state.field(blockIndex).blocks;
+	for (let index = firstBlock(blocks, viewport.from); index < blocks.length; index++) {
+		const block = blocks[index]!;
 		if (block.start > viewport.to) break;
 		const first = doc.lineAt(block.start);
 		const last = doc.lineAt(block.end);
@@ -182,7 +195,7 @@ function decorate(view: EditorView, app: App) {
 		const folded = isFolded(state, block);
 		if (first.from >= viewport.from) {
 			const wrap = !state.field(unwrapped).has(first.from);
-			const bar = new Toolbar(app, block.start, head, folded, wrap);
+			const bar = new Toolbar(app, block.start, head, folded, wrap, state.field(hiddenHeaders).has(first.from));
 			ranges.push(Decoration.line({ class: folded ? 'tutu-top tutu-folded' : 'tutu-top' }).range(first.from));
 			// Stay outside the native replacement that hides inactive Markdown fences.
 			ranges.push(Decoration.widget({ widget: bar, side: -10 }).range(first.from));
@@ -208,11 +221,18 @@ function decorate(view: EditorView, app: App) {
 	return Decoration.set(ranges, true);
 }
 
+// Only the actual fences switch between source and preview as the caret moves.
+function atFence(state: EditorState) {
+	return state.selection.ranges.some(r => /^( {0,3})(`{3}|~{3})/.test(state.doc.lineAt(r.head).text));
+}
+
 export function liveBlocks(app: App) {
 	return ViewPlugin.define(view => ({
 		decorations: decorate(view, app),
 		update(update) {
-			if (update.docChanged || update.viewportChanged || update.selectionSet ||
+			if (update.docChanged || update.viewportChanged ||
+				(update.selectionSet && (atFence(update.startState) || atFence(update.state))) ||
+				update.startState.field(hiddenHeaders, false) !== update.state.field(hiddenHeaders, false) ||
 				update.startState.field(unwrapped, false) !== update.state.field(unwrapped, false) ||
 				foldedRanges(update.startState) !== foldedRanges(update.state) ||
 				update.startState.field(editorLivePreviewField, false) !== update.state.field(editorLivePreviewField, false)) {

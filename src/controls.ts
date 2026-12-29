@@ -47,3 +47,22 @@ export async function copyCode(code: string) {
 		new Notice(tr('无法访问剪贴板，请手动复制', 'Clipboard unavailable. Copy the code manually.'));
 	}
 }
+
+export function touchControls(bar: HTMLElement) {
+	return bar.ownerDocument.body.classList.contains('is-mobile') ||
+		bar.ownerDocument.defaultView?.matchMedia?.('(any-pointer: coarse)').matches;
+}
+
+export function headerHandle(bar: HTMLElement, hidden: boolean, toggle: () => void) {
+	const handle = control(bar, '', '', toggle);
+	handle.classList.add('tutu-handle');
+	const show = (compact: boolean) => {
+		bar.classList.toggle('tutu-compact', compact);
+		const label = compact ? tr('显示标题栏', 'Show header') : tr('隐藏标题栏', 'Hide header');
+		handle.setAttribute('aria-label', label);
+		handle.title = label;
+		setIcon(handle, compact ? 'chevron-down' : 'chevron-up');
+	};
+	show(hidden);
+	return show;
+}

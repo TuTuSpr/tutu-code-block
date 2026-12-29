@@ -67,6 +67,17 @@ export function updateHeader(line: string, edit: { language: string } | { title:
 interface Marker { pos: number; ticks: string; opener: boolean; empty: boolean }
 export interface Block { start: number; end: number }
 
+// Blocks are disjoint and ordered. Start at the first block that can contain pos.
+export function firstBlock(blocks: readonly Block[], pos: number) {
+	let lo = 0, hi = blocks.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >>> 1;
+		if (blocks[mid]!.end < pos) lo = mid + 1;
+		else hi = mid;
+	}
+	return lo;
+}
+
 function markers(doc: Text, from = 0, to = doc.length): Marker[] {
 	const result: Marker[] = [];
 	const first = doc.lineAt(from);
@@ -92,10 +103,13 @@ function refresh(old: Marker[], before: Text, doc: Text, changes: ChangeSet) {
 		affected.push([before.lineAt(a).from, before.lineAt(b).to]);
 		next.push(...markers(doc, c, d));
 	});
+	// Changed ranges and old markers are already sorted. Walk both once.
+	let index = 0;
 	for (const m of old) {
-		if (!affected.some(([a, b]) => m.pos >= a && m.pos <= b)) {
-			next.push({ ...m, pos: changes.mapPos(m.pos) });
-		}
+		while (index < affected.length && affected[index]![1] < m.pos) index++;
+		if (index < affected.length && affected[index]![0] <= m.pos) continue;
+		const pos = index === 0 ? m.pos : changes.mapPos(m.pos);
+		next.push(pos === m.pos ? m : { ...m, pos });
 	}
 	return next.sort((a, b) => a.pos - b.pos).filter((m, i, all) => m.pos !== all[i - 1]?.pos);
 }

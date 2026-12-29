@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EditorState } from '@codemirror/state';
-import { blockIndex, body, codeRange, fenceSelection, inFence, marked, parseHeader, toggleLine, updateHeader } from '../src/blocks.ts';
+import { blockIndex, body, codeRange, firstBlock, fenceSelection, inFence, marked, parseHeader, toggleLine, updateHeader } from '../src/blocks.ts';
 
 function editor(doc) {
 	return EditorState.create({ doc, extensions: [blockIndex] });
@@ -130,4 +130,14 @@ test('selection stops before the closing fence even for an empty block', () => {
 	const state = editor('```sql\n\n```');
 	const [block] = state.field(blockIndex).blocks;
 	assert.deepEqual(codeRange(state.doc, block), { from: 7, to: 7 });
+});
+
+test('indexed lookup matches the first block ending at or after every position', () => {
+	for (const doc of ['', 'plain', 'intro\n```java\na\n```\n~~~sql\n~~~\n\n```\nx\n```\nend']) {
+		const { blocks } = editor(doc).field(blockIndex);
+		for (let pos = 0; pos <= doc.length; pos++) {
+			const expected = blocks.findIndex(block => block.end >= pos);
+			assert.equal(firstBlock(blocks, pos), expected < 0 ? blocks.length : expected);
+		}
+	}
 });

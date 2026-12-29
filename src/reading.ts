@@ -1,12 +1,14 @@
 import { type App, MarkdownRenderChild, type MarkdownPostProcessorContext } from 'obsidian';
+import { highlightVue } from './vue';
 import { folds, stamp } from './folds';
 import { marked, parseHeader } from './blocks';
-import { control, copyCode, languageName, tr } from './controls';
+import { control, copyCode, headerHandle, languageName, touchControls, tr } from './controls';
 
 // Keep Prism's token spans (including multiline comments) and original newline characters.
 export function numberLines(code: HTMLElement, header: string) {
+	if (code.firstElementChild?.classList.contains('tutu-read-line')) return;
 	const content = code.textContent ?? '';
-	if (!content || code.firstElementChild?.classList.contains('tutu-read-line')) return;
+	if (!content) return;
 	const count = content.split('\n').length - Number(content.endsWith('\n'));
 	const highlights = marked(header, count);
 	const doc = code.ownerDocument;
@@ -56,6 +58,7 @@ export function decorateReading(el: HTMLElement, ctx: MarkdownPostProcessorConte
 	if (code.textContent !== raw && code.textContent !== raw + '\n') return;
 	const bar = pre.ownerDocument.createElement('div');
 	bar.className = 'tutu-bar tutu-read-bar';
+	const setHidden = headerHandle(bar, false, () => setHidden(!bar.classList.contains('tutu-compact')));
 	const memory = folds(app, ctx.sourcePath);
 	const closedAtStart = memory.load()[section.lineStart] === stamp(raw);
 	pre.classList.toggle('tutu-closed', closedAtStart);
@@ -93,18 +96,34 @@ export function decorateReading(el: HTMLElement, ctx: MarkdownPostProcessorConte
 		select();
 	};
 	pre.addEventListener('keydown', keydown);
-	control(bar, 'text-select', tr('全选代码', 'Select code'), select).classList.add('tutu-select');
+	if (touchControls(bar)) control(bar, 'text-select', tr('全选代码', 'Select code'), select).classList.add('tutu-select');
 	control(bar, 'copy', tr('复制代码', 'Copy code'), () => { void copyCode(raw); });
 	pre.before(bar);
 	pre.classList.add('tutu-read');
 	const child = new MarkdownRenderChild(bar);
 	ctx.addChild(child);
 	// Obsidian can finish syntax highlighting after this post-processor.
-	const render = () => numberLines(code, header);
-	render();
+	let active = true;
+	let pending = false;
+	const render = () => {
+		if (pending || code.firstElementChild?.classList.contains('tutu-read-line')) return;
+		const text = code.textContent ?? '';
+		if (head.language.toLowerCase() !== 'vue' || !text || text.length > 100000 || code.querySelector('.token')) {
+			numberLines(code, header);
+			return;
+		}
+		pending = true;
+		const finish = () => {
+			pending = false;
+			if (active) numberLines(code, header);
+		};
+		void highlightVue(code, text, () => active).then(finish, finish);
+	};
 	const observer = new MutationObserver(render);
 	observer.observe(code, { childList: true });
+	render();
 	child.register(() => {
+		active = false;
 		observer.disconnect();
 		pre.removeEventListener('keydown', keydown);
 		if (originalTabIndex === null) pre.removeAttribute('tabindex');
