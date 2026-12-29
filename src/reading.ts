@@ -1,4 +1,5 @@
-import { MarkdownRenderChild, type MarkdownPostProcessorContext } from 'obsidian';
+import { type App, MarkdownRenderChild, type MarkdownPostProcessorContext } from 'obsidian';
+import { folds, stamp } from './folds';
 import { marked, parseHeader } from './blocks';
 import { control, copyCode, languageName, tr } from './controls';
 
@@ -37,7 +38,7 @@ export function numberLines(code: HTMLElement, header: string) {
 	if (output.textContent === content) code.replaceChildren(output);
 }
 
-export function decorateReading(el: HTMLElement, ctx: MarkdownPostProcessorContext) {
+export function decorateReading(el: HTMLElement, ctx: MarkdownPostProcessorContext, app: App) {
 	const code = el.querySelector<HTMLElement>('pre > code');
 	const pre = code?.parentElement;
 	if (!code || !pre || pre.classList.contains('tutu-read') || el.querySelectorAll('pre > code').length !== 1) return;
@@ -55,17 +56,44 @@ export function decorateReading(el: HTMLElement, ctx: MarkdownPostProcessorConte
 	if (code.textContent !== raw && code.textContent !== raw + '\n') return;
 	const bar = pre.ownerDocument.createElement('div');
 	bar.className = 'tutu-bar tutu-read-bar';
+	const memory = folds(app, ctx.sourcePath);
+	const closedAtStart = memory.load()[section.lineStart] === stamp(raw);
+	pre.classList.toggle('tutu-closed', closedAtStart);
 	const fold = control(bar, 'chevron-down', tr('折叠或展开', 'Toggle folding'), () => {
 		const closed = pre.classList.toggle('tutu-closed');
 		fold.setAttribute('aria-expanded', String(!closed));
+		const saved = memory.load();
+		const line = ctx.getSectionInfo(pre)?.lineStart ?? section.lineStart;
+		if (closed) saved[line] = stamp(raw);
+		else delete saved[line];
+		memory.save(saved);
 	});
-	fold.setAttribute('aria-expanded', 'true');
+	fold.setAttribute('aria-expanded', String(!closedAtStart));
 	bar.createSpan({ cls: 'tutu-title', text: head.title });
 	bar.createSpan({ cls: 'tutu-language', text: languageName(head.label) });
 	const wrap = control(bar, 'wrap-text', tr('自动换行', 'Wrap lines'), () => {
 		wrap.setAttribute('aria-pressed', String(pre.classList.toggle('tutu-wrap')));
 	});
-	wrap.setAttribute('aria-pressed', 'false');
+	pre.classList.add('tutu-wrap');
+	wrap.setAttribute('aria-pressed', 'true');
+	const originalTabIndex = pre.getAttribute('tabindex');
+	pre.tabIndex = 0;
+	const select = () => {
+		const selection = code.ownerDocument.getSelection();
+		if (!selection) return;
+		const range = code.ownerDocument.createRange();
+		range.selectNodeContents(code);
+		selection.removeAllRanges();
+		selection.addRange(range);
+	};
+	const keydown = (event: KeyboardEvent) => {
+		if (event.key.toLowerCase() !== 'a' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+		event.preventDefault();
+		event.stopPropagation();
+		select();
+	};
+	pre.addEventListener('keydown', keydown);
+	control(bar, 'text-select', tr('全选代码', 'Select code'), select).classList.add('tutu-select');
 	control(bar, 'copy', tr('复制代码', 'Copy code'), () => { void copyCode(raw); });
 	pre.before(bar);
 	pre.classList.add('tutu-read');
@@ -78,6 +106,9 @@ export function decorateReading(el: HTMLElement, ctx: MarkdownPostProcessorConte
 	observer.observe(code, { childList: true });
 	child.register(() => {
 		observer.disconnect();
+		pre.removeEventListener('keydown', keydown);
+		if (originalTabIndex === null) pre.removeAttribute('tabindex');
+		else pre.setAttribute('tabindex', originalTabIndex);
 		bar.remove();
 		pre.classList.remove('tutu-read', 'tutu-closed', 'tutu-wrap');
 		for (const span of Array.from(code.querySelectorAll(':scope > .tutu-read-line'))) {

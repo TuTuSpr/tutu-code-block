@@ -2,13 +2,15 @@ import { codeFolding } from '@codemirror/language';
 import { Notice, Plugin } from 'obsidian';
 import { blockIndex, fenceSelection, inFence } from './blocks';
 import { LanguagePicker, tr } from './controls';
-import { liveBlocks } from './editor';
+import { rememberFolds } from './folds';
+import { unwrapped } from './wrap';
+import { liveBlocks, selectBlock } from './editor';
 import { decorateReading } from './reading';
 
 export default class TuTuCodeBlock extends Plugin {
 	onload() {
-		this.registerEditorExtension([blockIndex, codeFolding(), liveBlocks(this.app)]);
-		this.registerMarkdownPostProcessor(decorateReading);
+		this.registerEditorExtension([blockIndex, codeFolding(), unwrapped, selectBlock, liveBlocks(this.app), rememberFolds(this.app)]);
+		this.registerMarkdownPostProcessor((el, ctx) => decorateReading(el, ctx, this.app));
 		this.addCommand({
 			id: 'insert-with-language',
 			name: tr('插入代码块并选择语言', 'Insert code block with language'),

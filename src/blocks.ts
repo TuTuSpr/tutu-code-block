@@ -4,7 +4,7 @@ import { StateField, type ChangeSet, Text } from '@codemirror/state';
 export const languages = [
 	['java', 'Java'], ['bash', 'Shell / Bash'], ['sql', 'SQL'], ['text', 'Plain text'],
 	['json', 'JSON'], ['yaml', 'YAML'], ['xml', 'XML'], ['nginx', 'Nginx'],
-	['dockerfile', 'Dockerfile'], ['javascript', 'JavaScript'], ['typescript', 'TypeScript'],
+	['dockerfile', 'Dockerfile'], ['javascript', 'JavaScript'], ['vue', 'Vue'], ['typescript', 'TypeScript'],
 	['python', 'Python'], ['html', 'HTML'], ['css', 'CSS'], ['powershell', 'PowerShell'],
 	['go', 'Go'], ['kotlin', 'Kotlin'], ['c', 'C'], ['cpp', 'C++'], ['csharp', 'C#'],
 	['rust', 'Rust'], ['php', 'PHP'], ['properties', 'Properties'], ['diff', 'Diff']
@@ -121,8 +121,8 @@ export const blockIndex = StateField.define({
 });
 
 export function body(doc: Text, block: Block) {
-	const start = doc.lineAt(block.start).to + 1;
-	return start < block.end ? doc.sliceString(start, block.end - 1) : '';
+	const { from, to } = codeRange(doc, block);
+	return doc.sliceString(from, to);
 }
 
 // Used only on explicit insertion. Never nest a fence inside another block.
@@ -174,4 +174,10 @@ export function toggleLine(line: string, index: number, length: number) {
 		return line.slice(0, start) + token + line.slice(start + match[0].length);
 	}
 	return line.trimEnd() + (head.language ? '' : 'text') + token;
+}
+
+// A selection includes the code's own whitespace but neither fence nor its separator.
+export function codeRange(doc: Text, block: Block) {
+	const from = doc.lineAt(block.start).to + 1;
+	return { from, to: Math.max(from, block.end - 1) };
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EditorState } from '@codemirror/state';
-import { blockIndex, body, fenceSelection, inFence, marked, parseHeader, toggleLine, updateHeader } from '../src/blocks.ts';
+import { blockIndex, body, codeRange, fenceSelection, inFence, marked, parseHeader, toggleLine, updateHeader } from '../src/blocks.ts';
 
 function editor(doc) {
 	return EditorState.create({ doc, extensions: [blockIndex] });
@@ -112,4 +112,22 @@ test('refuse to overwrite duplicate or unfinished titles', () => {
 	for (const token of ['title:a title:b', 'title:"a" title = b', 'title:"broken', "title: 'broken"]) {
 		assert.equal(updateHeader('```java ' + token, { title: '123' }), null);
 	}
+});
+
+for (const id of ['java', 'sql', 'shell', 'bash', 'sh', 'javascript', 'js', 'vue', 'json', 'yaml', 'yml', 'powershell', 'ps1', 'text', '']) {
+	test('select code only, preserving blank lines and spaces in ' + (id || 'untagged text'), () => {
+		const raw = '  first\n\n\tlast  ';
+		const state = editor('before\n```' + id + '\n' + raw + '\n```\nafter');
+		const [block] = state.field(blockIndex).blocks;
+		assert.ok(parseHeader(state.doc.lineAt(block.start).text));
+		const range = codeRange(state.doc, block);
+		assert.equal(state.doc.sliceString(range.from, range.to), raw);
+		assert.equal(body(state.doc, block), raw);
+	});
+}
+
+test('selection stops before the closing fence even for an empty block', () => {
+	const state = editor('```sql\n\n```');
+	const [block] = state.field(blockIndex).blocks;
+	assert.deepEqual(codeRange(state.doc, block), { from: 7, to: 7 });
 });

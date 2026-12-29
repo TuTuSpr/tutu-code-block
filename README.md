@@ -2,7 +2,7 @@
 
 Use a compact toolbar in Obsidian Live Preview to choose a language, name a code block, fold it or copy just its contents. Click a line number to highlight the line. Notes remain Markdown.
 
-**0.1.1 · Preview · Obsidian 1.16.0+**  
+**0.2.0 · Preview · Obsidian 1.16.0+**  
 [中文使用说明](#中文使用说明) · [Releases](https://github.com/TuTuSpr/tutu-code-block/releases) · [Example note](Example.md)
 
 ## Try it
@@ -11,7 +11,8 @@ Use a compact toolbar in Obsidian Live Preview to choose a language, name a code
 2. Reopen the vault and enable **TuTu Code Block** in **Settings → Community plugins**. Keep other code block enhancers off while testing.
 3. In Live Preview, use the command palette to run **TuTu Code Block: Insert code block with language**. Select text first to wrap it, or start on an empty line. You can also use Obsidian's built-in slash commands.
 4. Click a language to change it. Edit the title in place. Press Enter or click away to save, Escape to cancel, or clear it to remove it. Click the arrow to fold. Click a line number to toggle its highlight. Copy excludes the header, line numbers and Markdown fences.
-5. Switch to Reading view to wrap lines or resize a tall block using the lower corner on desktop. Switch to Source mode to see the underlying Markdown. The opening or closing fence can also appear when the caret is on it.
+5. Wrap is on by default. Turn it off for a horizontal scrollbar on long lines, or swipe within the block on mobile. The header stays in place. Use Ctrl+A (Cmd+A on macOS) inside the code or tap Select code. The rest of the note is unaffected.
+6. In Reading view, resize a tall block using the lower corner on desktop. Switch to Source mode to see the underlying Markdown. The opening or closing fence can also appear when the caret is on it.
 
 ## 中文使用说明
 
@@ -28,15 +29,18 @@ Use a compact toolbar in Obsidian Live Preview to choose a language, name a code
 
 - **插入**　在实时预览下按 Ctrl+P，搜索 TuTu，选择「插入代码块并选择语言」。可以先选中多行文字，也可以从空行开始。已启用核心插件「斜杠命令」时，也可以输入 `/` 搜索命令。
 - **编辑**　点块头的语言标签搜索 Java、Shell 或 SQL。点击标题栏直接输入，回车或点击别处保存，Esc 取消，清空后回车可移除标题。光标进入首尾标记行时可直接修改 Markdown。
-- **操作**　点击行号切换重点行，点击箭头折叠或展开。复制按钮只复制代码正文，保留缩进。
+- **操作**　点击行号切换重点行，点击箭头折叠或展开，光标移到其他段落时仍可操作标题栏。复制按钮只复制代码正文，保留缩进。
+- **换行**　实时预览和阅读视图默认开启自动换行。按换行图标可单独关闭，长行可在块内拖动滚动条，手机可横滑。宽度跟随所在编辑栏。
+- **全选**　光标在代码正文时按 Ctrl+A（Mac 用 Cmd+A），或点块头的全选图标。手机也能用全选按钮。普通段落保留系统全选。
+- **记忆**　折叠状态按设备、库和笔记保存。不会改动正文或在设备之间同步折叠偏好。重命名文件、外部调整位置或改写代码后可能需重新折叠。
 - **阅读**　点击换行图标切换长行显示方式。桌面端可从代码区右下角拖动高度。切换源码模式可查看笔记实际保存的内容。
 - **停用**　关闭插件即可恢复原生编辑。代码正文仍是普通 Markdown，标题和重点行参数会保留在首行。无需转换笔记。
 
-## Updating from 0.1.0
+## Updating
 
-Disable the plugin, replace the three files in the existing plugin folder, reopen the vault and enable the plugin. No note migration is needed. The 0.1.1 preview reserves a separate number column, keeps a single fold control and supports editing titles like `title:Demo`, `title="Demo"` and `title:"Demo"`. Duplicate or incomplete titles are left alone. Use Source mode to inspect such headers.
+Disable TuTu Code Block, replace the three runtime files in its folder, reopen the vault and enable the plugin. Old notes need no conversion.
 
-从 0.1.0 更新时，先停用插件，在原目录覆盖三个文件，重新打开库并启用。无需改写旧笔记。若首行有多个标题或引号不完整，插件会保留原文。
+升级前停用插件，覆盖同名目录内的三个运行文件，重开库并启用。旧笔记不需要迁移。安装包不包含第三方高亮器。
 
 ## Markdown and limitations
 
@@ -48,14 +52,14 @@ class Greeting {
 ```
 ````
 
-- Title and numeric highlights use optional fence metadata. They are saved only after you edit them. Highlights refer to line numbers, so check them after inserting or deleting lines. Other readers may ignore metadata. Folding, wrapping and height are temporary view choices.
+- Title and numeric highlights use optional fence metadata. They are saved only after you edit them. Highlights refer to line numbers, so check them after inserting or deleting lines. Other readers may ignore metadata. Wrap and resize are temporary view choices. Fold state is stored per device and vault, keyed by note path, line and a content fingerprint. Renames and external edits may reset it.
 - The preview targets ordinary top-level, closed backtick or tilde fences. Unknown languages and special processors such as Mermaid, Dataview and Bases keep their native behavior. Nested lists, quotes, callouts and mixed renderer plugins are outside the preview scope.
-- Syntax colors and indentation follow Obsidian. Editing and reading colors may differ. Manual height and wrap controls are limited to Reading view. No code execution, formatting service or independent editor.
-- 仅支持普通顶层、已闭合的代码块。高亮按行号保存，增删行后请检查位置。保留原生高亮和缩进，暂不提供代码运行、自动格式化、局部折叠或编辑区独立滚动。移动端及真实客户端交互仍需验证。
+- Syntax colors and indentation follow Obsidian. Editing and reading colors may differ. Manual height adjustment is limited to desktop Reading view. Vue highlighting depends on host language support. No code execution, formatting service or independent editor.
+- 仅支持普通顶层、已闭合的代码块。高亮按行号保存，增删行后请检查位置。保留原生高亮和缩进，暂不提供代码运行、自动格式化或局部折叠。Vue 等语言的高亮效果取决于宿主。手机真机兼容性待验证。
 
 ## Privacy
 
-No account, network requests, telemetry or external file access. Clipboard access is write-only when you press Copy. Changes go through the active editor. The plugin never executes code.
+No account, network requests, telemetry or external file access. Clipboard access is write-only when you press Copy. Changes go through the active editor. The plugin never executes code. Fold preferences use vault-local storage, without storing a copy of the code.
 
 无需账号，不联网，不采集使用数据，不读取剪贴板。仅主动点击复制时写入剪贴板。
 
