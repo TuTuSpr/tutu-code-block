@@ -1,6 +1,4 @@
-import { editorLivePreviewField } from 'obsidian';
 import { StateEffect, StateField } from '@codemirror/state';
-import { BlockWrapper, EditorView } from '@codemirror/view';
 import { blockIndex, firstBlock } from './blocks';
 
 export const toggleWrap = StateEffect.define<number>();
@@ -34,17 +32,3 @@ function positions(toggle: typeof toggleWrap) {
 
 export const hiddenHeaders = positions(toggleHeader);
 export const unwrapped = positions(toggleWrap);
-export const scrollWrappers = EditorView.blockWrappers.compute(
-	[unwrapped, blockIndex, editorLivePreviewField], state => {
-		const ranges = [];
-		const nowrap = state.field(unwrapped);
-		if (nowrap.size && state.field(editorLivePreviewField, false)) {
-			const wrapper = BlockWrapper.create({ tagName: 'div', attributes: { class: 'tutu-scroll' } });
-			for (const block of state.field(blockIndex).blocks) {
-				if (!nowrap.has(block.start)) continue;
-				const from = state.doc.lineAt(block.start).to + 1;
-				if (from < block.end) ranges.push(wrapper.range(from, block.end));
-			}
-		}
-		return BlockWrapper.set(ranges);
-	});

@@ -1,4 +1,4 @@
-import { App, getLanguage, Notice, setIcon, SuggestModal } from 'obsidian';
+import { App, getLanguage, Notice, setIcon, setTooltip, SuggestModal } from 'obsidian';
 import { languages } from './blocks';
 
 export function tr(zh: string, en: string) {
@@ -32,7 +32,7 @@ export class LanguagePicker extends SuggestModal<Choice> {
 export function control(parent: HTMLElement, icon: string, label: string, run: () => void, text?: string) {
 	const el = parent.createEl('button', { cls: 'tutu-control', type: 'button' });
 	el.setAttribute('aria-label', label);
-	el.title = label;
+	if (label) setTooltip(el, label, { placement: 'top' });
 	if (icon) setIcon(el, icon);
 	if (text) el.createSpan({ text });
 	el.onclick = event => { event.stopPropagation(); run(); };
@@ -60,7 +60,7 @@ export function headerHandle(bar: HTMLElement, hidden: boolean, toggle: () => vo
 		bar.classList.toggle('tutu-compact', compact);
 		const label = compact ? tr('显示标题栏', 'Show header') : tr('隐藏标题栏', 'Hide header');
 		handle.setAttribute('aria-label', label);
-		handle.title = label;
+		setTooltip(handle, label, { placement: 'top' });
 		setIcon(handle, compact ? 'chevron-down' : 'chevron-up');
 	};
 	show(hidden);

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EditorState } from '@codemirror/state';
-import { blockIndex, body, codeRange, firstBlock, fenceSelection, inFence, marked, parseHeader, toggleLine, updateHeader } from '../src/blocks.ts';
+import { blockIndex, body, closingBlock, codeRange, firstBlock, fenceSelection, inFence, marked, parseHeader, toggleLine, updateHeader } from '../src/blocks.ts';
 
 function editor(doc) {
 	return EditorState.create({ doc, extensions: [blockIndex] });
@@ -139,5 +139,29 @@ test('indexed lookup matches the first block ending at or after every position',
 			const expected = blocks.findIndex(block => block.end >= pos);
 			assert.equal(firstBlock(blocks, pos), expected < 0 ? blocks.length : expected);
 		}
+	}
+});
+
+test('bottom clicks resolve to the last body line including trailing blanks', () => {
+	for (const ticks of ['```', '~~~~']) {
+		for (const code of ['echo ok', '', 'a\n', 'a\n\n']) {
+			const state = editor('intro\n' + ticks + 'sh\n' + code + '\n' + ticks + '\nnext');
+			const { blocks } = state.field(blockIndex);
+			const end = state.doc.line(state.doc.lines - 1);
+			for (let pos = end.from; pos <= end.to; pos++) {
+				const block = closingBlock(state.doc, blocks, pos);
+				assert.equal(block.end - 1, state.doc.line(end.number - 1).to);
+			}
+			for (const pos of [0, blocks[0].start, end.from - 1, end.to + 1]) {
+				assert.equal(closingBlock(state.doc, blocks, pos), undefined);
+			}
+		}
+	}
+});
+
+test('leave other renderers and fences without a body row alone', () => {
+	for (const doc of ['```mermaid\na\n```', '```java\n```', 'text\n~~~']) {
+		const state = editor(doc);
+		assert.equal(closingBlock(state.doc, state.field(blockIndex).blocks, doc.length), undefined);
 	}
 });

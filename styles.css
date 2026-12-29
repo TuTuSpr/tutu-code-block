@@ -8,7 +8,7 @@
 	max-width: 100%;
 	container-type: inline-size;
 	box-sizing: border-box;
-	padding: 0.22rem 0.38rem;
+	padding: 0.12rem 0.32rem;
 	line-height: 1.35;
 	vertical-align: middle;
 	font-family: var(--font-interface);
@@ -66,8 +66,10 @@
 }
 .tutu-bar input.tutu-title::placeholder { color: var(--text-faint); font-weight: normal; }
 .tutu-bar input[type="text"].tutu-title:focus {
+	max-width: 19rem;
+	margin-inline-end: auto;
+	outline: 1px solid var(--interactive-accent);
 	background: var(--background-primary);
-	box-shadow: inset 0 0 0 1px var(--interactive-accent);
 	text-overflow: clip;
 }
 .tutu-bar .tutu-language { font-size: var(--font-ui-smaller); max-width: 32%; }
@@ -94,9 +96,9 @@
 	z-index: 2;
 	inset-inline-start: 50%;
 	transform: translateX(-50%);
-	bottom: -4px;
-	width: 60px;
-	height: 19px;
+	bottom: -5px;
+	width: 48px;
+	height: 17px;
 	min-height: 0;
 	padding: 0;
 	border-radius: 12px;
@@ -120,18 +122,70 @@
 }
 .tutu-bar:has([aria-expanded="false"]) .tutu-handle,
 .tutu-bar.tutu-compact > :not(.tutu-handle) { display: none; }
+/* Keep the body in the editor. A block wrapper gives hover and focus
+   a per-block boundary without tracking mouse movement in JavaScript. */
+.tutu-block {
+	position: relative;
+	min-width: 0;
+	max-width: 100%;
+	border-radius: var(--radius-m);
+	background: var(--code-background);
+	--tutu-edge: var(--background-modifier-border);
+}
+.tutu-block::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	border-radius: inherit;
+	border: 1px solid var(--tutu-edge);
+	pointer-events: none;
+}
+.tutu-block:hover { --tutu-edge: var(--background-modifier-border-hover); }
+.cm-focused .tutu-block:has(> .tutu-current),
+.tutu-block:focus-within {
+	--tutu-edge: color-mix(in srgb, var(--interactive-accent) 55%, var(--background-primary));
+}
 .tutu-bar.tutu-compact {
-	height: 21px;
+	height: 0;
 	padding: 0;
 	border: 0;
-	background: var(--code-background);
+	background: transparent;
 }
-.tutu-bar.tutu-compact .tutu-handle { bottom: 0; height: 100%; }
-.markdown-source-view.mod-cm6 .cm-line.tutu-top:has(.tutu-compact) { line-height: 0; }
+.tutu-bar.tutu-compact .tutu-handle { bottom: -8px; }
+.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(.tutu-compact) {
+	position: relative;
+	min-height: 0;
+	height: 9px;
+	line-height: 0;
+}
+.tutu-top .tutu-bar.tutu-compact {
+	position: absolute;
+	inset: 0 0 auto;
+}
+.tutu-read-bar.tutu-compact + pre.tutu-read { border-radius: var(--radius-m); }
+/* On a phone there is no hover. Keep every operation reachable by tap.
+   On desktop, retain the title and fold control even when the note loses focus. */
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+	.tutu-block:hover,
+	.cm-focused .tutu-block:has(> .tutu-current),
+	.tutu-bar:is(:hover, :focus-within),
+	.tutu-read-bar:has(+ pre:is(:hover, :focus-within)) {
+		--tutu-tools: 1;
+	}
+	.tutu-bar :is(.tutu-language, button.tutu-control:not([aria-expanded], .tutu-handle)),
+	.tutu-bar input.tutu-title::placeholder,
+	.tutu-bar.tutu-compact .tutu-handle {
+		opacity: var(--tutu-tools, 0);
+	}
+	.tutu-bar:not(.tutu-compact, :hover, :focus-within) .tutu-handle { opacity: 0; }
+	.tutu-block:not(:hover, :focus-within, :has(.tutu-current)) .tutu-compact .tutu-handle { pointer-events: none; }
+}
 @media (any-pointer: coarse) {
 	.tutu-bar .tutu-control svg { width: 20px; height: 20px; }
 	.tutu-bar button.tutu-handle { width: 72px; height: 25px; bottom: -5px; }
-	.tutu-bar.tutu-compact { height: 30px; }
+	.tutu-bar.tutu-compact .tutu-handle { bottom: -13px; }
+	.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(.tutu-compact) { height: 14px; }
 	.tutu-bar button.tutu-handle::before { inset-block: 4px; }
 	.tutu-bar { gap: 3px; padding-inline: 3px; }
 	.tutu-bar:has(.tutu-handle):not(.tutu-compact, :has([aria-expanded="false"])) { padding-bottom: 17px; }

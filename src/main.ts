@@ -3,14 +3,14 @@ import { Notice, Plugin } from 'obsidian';
 import { blockIndex, fenceSelection, inFence } from './blocks';
 import { LanguagePicker, tr } from './controls';
 import { rememberFolds } from './folds';
-import { hiddenHeaders, scrollWrappers, unwrapped } from './wrap';
-import { liveBlocks, selectBlock } from './editor';
+import { hiddenHeaders, unwrapped } from './wrap';
+import { liveBlocks, selectBlock, skipClosingFence } from './editor';
 import { decorateReading } from './reading';
 
 export default class TuTuCodeBlock extends Plugin {
 	onload() {
 		this.registerEditorExtension([
-			blockIndex, codeFolding(), unwrapped, hiddenHeaders, scrollWrappers,
+			blockIndex, codeFolding(), unwrapped, hiddenHeaders, skipClosingFence,
 			selectBlock, liveBlocks(this.app), rememberFolds(this.app)
 		]);
 		this.registerMarkdownPostProcessor((el, ctx) => decorateReading(el, ctx, this.app));

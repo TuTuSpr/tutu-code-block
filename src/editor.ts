@@ -1,8 +1,8 @@
 import { App, editorLivePreviewField, Notice } from 'obsidian';
-import { type EditorState, Prec, type Range, type Text } from '@codemirror/state';
-import { Decoration, EditorView, keymap, ViewPlugin, WidgetType } from '@codemirror/view';
+import { EditorState, Prec, type Range, type Text } from '@codemirror/state';
+import { BlockWrapper, Decoration, EditorView, keymap, ViewPlugin, WidgetType } from '@codemirror/view';
 import { foldedRanges, foldEffect, unfoldEffect } from '@codemirror/language';
-import { blockIndex, body, codeRange, firstBlock, marked, parseHeader, toggleLine, updateHeader } from './blocks';
+import { blockIndex, body, closingBlock, codeRange, firstBlock, marked, parseHeader, toggleLine, updateHeader } from './blocks';
 import { control, copyCode, headerHandle, languageName, LanguagePicker, touchControls, tr } from './controls';
 
 import { folded as isFolded } from './folds';
@@ -54,7 +54,7 @@ class RowNumber extends WidgetType {
 		num.type = 'button';
 		num.tabIndex = -1;
 		num.textContent = String(this.number);
-		num.title = tr('切换行高亮', 'Toggle line highlight');
+		num.setAttribute('aria-label', tr('切换行高亮', 'Toggle line highlight'));
 		num.onclick = event => {
 			event.stopPropagation();
 			const doc = view.state.doc;
@@ -120,7 +120,7 @@ class Toolbar extends WidgetType {
 		fold.setAttribute('aria-expanded', String(!this.folded));
 
 		const title = bar.createEl('input', {
-			type: 'text', cls: 'tutu-title', placeholder: tr('添加标题', 'Add title')
+			type: 'text', cls: 'tutu-title', placeholder: tr('请输入代码块名称', 'Enter a code block title')
 		});
 		title.setAttribute('aria-label', tr('代码块标题', 'Code block title'));
 		title.value = this.head.title;
@@ -179,11 +179,36 @@ class Toolbar extends WidgetType {
 	}
 }
 
+// Redirect single clicks in the bottom padding, never drag selections,
+// keyboard navigation, source mode, or the user's edits.
+export const skipClosingFence = EditorState.transactionFilter.of(tr => {
+	if (!tr.isUserEvent('select.pointer') || tr.docChanged || !tr.selection ||
+		tr.selection.ranges.length !== 1 || !tr.selection.main.empty) return tr;
+	const state = tr.startState;
+	if (!state.field(editorLivePreviewField, false)) return tr;
+	const block = closingBlock(state.doc, state.field(blockIndex).blocks, tr.selection.main.head);
+	if (!block || isFolded(state, block)) return tr;
+	return [tr, { selection: { anchor: block.end - 1 } }];
+});
+
+const frame = BlockWrapper.create({ tagName: 'div', attributes: { class: 'tutu-block' }, rank: 1 });
+const scroll = BlockWrapper.create({ tagName: 'div', attributes: { class: 'tutu-scroll' } });
+const noWrappers = BlockWrapper.set([]);
+
+function currentBlock(state: EditorState) {
+	const pos = state.selection.main.head;
+	const blocks = state.field(blockIndex).blocks;
+	const block = blocks[firstBlock(blocks, pos)];
+	return block && block.start <= pos ? block : undefined;
+}
+
 function decorate(view: EditorView, app: App) {
 	const { state, viewport } = view;
-	if (!state.field(editorLivePreviewField, false)) return Decoration.none;
+	if (!state.field(editorLivePreviewField, false)) return { decorations: Decoration.none, wrappers: noWrappers };
 	const doc = state.doc;
 	const ranges: Range<Decoration>[] = [];
+	const wrappers: Range<BlockWrapper>[] = [];
+	const active = currentBlock(state);
 	const blocks = state.field(blockIndex).blocks;
 	for (let index = firstBlock(blocks, viewport.from); index < blocks.length; index++) {
 		const block = blocks[index]!;
@@ -193,10 +218,15 @@ function decorate(view: EditorView, app: App) {
 		const head = parseHeader(first.text);
 		if (!head) continue;
 		const folded = isFolded(state, block);
+		const wrap = !state.field(unwrapped).has(first.from);
+		wrappers.push(frame.range(first.from, last.to));
+		if (!wrap && !folded && first.to + 1 < last.from) {
+			wrappers.push(scroll.range(first.to + 1, last.from - 1));
+		}
 		if (first.from >= viewport.from) {
-			const wrap = !state.field(unwrapped).has(first.from);
 			const bar = new Toolbar(app, block.start, head, folded, wrap, state.field(hiddenHeaders).has(first.from));
-			ranges.push(Decoration.line({ class: folded ? 'tutu-top tutu-folded' : 'tutu-top' }).range(first.from));
+			const top = folded ? 'tutu-top tutu-folded' : 'tutu-top';
+			ranges.push(Decoration.line({ class: active === block ? top + ' tutu-current' : top }).range(first.from));
 			// Stay outside the native replacement that hides inactive Markdown fences.
 			ranges.push(Decoration.widget({ widget: bar, side: -10 }).range(first.from));
 			const editing = state.selection.ranges.some(r => r.head > first.from && r.head < first.to);
@@ -218,7 +248,7 @@ function decorate(view: EditorView, app: App) {
 			ranges.push(Decoration.replace({}).range(last.from, last.to));
 		}
 	}
-	return Decoration.set(ranges, true);
+	return { decorations: Decoration.set(ranges, true), wrappers: BlockWrapper.set(wrappers) };
 }
 
 // Only the actual fences switch between source and preview as the caret moves.
@@ -228,16 +258,20 @@ function atFence(state: EditorState) {
 
 export function liveBlocks(app: App) {
 	return ViewPlugin.define(view => ({
-		decorations: decorate(view, app),
+		layout: decorate(view, app),
 		update(update) {
 			if (update.docChanged || update.viewportChanged ||
-				(update.selectionSet && (atFence(update.startState) || atFence(update.state))) ||
+				(update.selectionSet && (currentBlock(update.startState) !== currentBlock(update.state) ||
+					atFence(update.startState) || atFence(update.state))) ||
 				update.startState.field(hiddenHeaders, false) !== update.state.field(hiddenHeaders, false) ||
 				update.startState.field(unwrapped, false) !== update.state.field(unwrapped, false) ||
 				foldedRanges(update.startState) !== foldedRanges(update.state) ||
 				update.startState.field(editorLivePreviewField, false) !== update.state.field(editorLivePreviewField, false)) {
-				this.decorations = decorate(update.view, app);
+				this.layout = decorate(update.view, app);
 			}
 		}
-	}), { decorations: value => value.decorations });
+	}), {
+		decorations: value => value.layout.decorations,
+		provide: plugin => EditorView.blockWrappers.of(view => view.plugin(plugin)?.layout.wrappers ?? noWrappers)
+	});
 }
