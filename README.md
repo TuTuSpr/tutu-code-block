@@ -2,7 +2,7 @@
 
 Use a compact toolbar in Obsidian Live Preview to choose a language, name a code block, fold it or copy just its contents. Click a line number to highlight the line. Notes remain Markdown.
 
-**0.2.6 · Preview · Obsidian 1.16.0+**  
+**0.2.7 · Preview · Obsidian 1.16.0+**  
 [中文使用说明](#中文使用说明) · [Releases](https://github.com/TuTuSpr/tutu-code-block/releases) · [Example note](Example.md)
 
 ## Try it

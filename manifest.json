@@ -1,7 +1,7 @@
 {
 	"id": "tutu-code-block",
 	"name": "TuTu Code Block",
-	"version": "0.2.6",
+	"version": "0.2.7",
 	"minAppVersion": "1.16.0",
 	"description": "Choose a language, name, fold and copy Markdown code blocks in Live Preview.",
 	"author": "TuTuSpr",

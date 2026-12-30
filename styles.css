@@ -8,7 +8,7 @@
 	max-width: 100%;
 	container-type: inline-size;
 	box-sizing: border-box;
-	padding: 0.12rem 0.32rem;
+	padding: 1px 0.32rem;
 	line-height: 1.35;
 	vertical-align: middle;
 	font-family: var(--font-interface);
@@ -39,7 +39,7 @@
 	gap: 0.3rem;
 	border-radius: var(--radius-s);
 	min-width: 36px;
-	min-height: 36px;
+	min-height: 34px;
 	padding: 0.25rem 0.4rem;
 }
 .tutu-bar .tutu-control svg {
@@ -109,18 +109,23 @@
 	background: var(--background-modifier-hover);
 	color: var(--text-accent);
 }
-.tutu-bar button.tutu-control[aria-expanded] { min-width: 40px; min-height: 38px; }
+.tutu-bar button.tutu-control[aria-expanded] { min-width: 40px; }
 .tutu-bar button[aria-expanded] svg { width: 20px; height: 20px; }
 .tutu-bar button[aria-expanded="false"] svg { transform: rotate(-90deg); }
-.tutu-bar:has(.tutu-handle):not(.tutu-compact) { padding-bottom: 9px; }
+/* The center toggle straddles the divider without adding a second row. */
+:where(body:not(.is-mobile)) .tutu-bar .tutu-title,
+:where(body:not(.is-mobile)) .tutu-bar input[type="text"].tutu-title {
+	height: 1.45em;
+	line-height: 1.45;
+}
 .tutu-bar button.tutu-handle {
 	position: absolute;
 	z-index: 2;
 	inset-inline-start: 50%;
 	transform: translateX(-50%);
-	bottom: -10px;
+	bottom: -11px;
 	width: 62px;
-	height: 21px;
+	height: 18px;
 	min-height: 0;
 	padding: 0;
 	border-radius: 12px;
@@ -130,7 +135,7 @@
 .tutu-bar button.tutu-handle::before {
 	content: "";
 	position: absolute;
-	inset: 3px 4px;
+	inset: 2px 4px;
 	background: var(--background-modifier-border);
 	border-radius: inherit;
 }
@@ -181,7 +186,7 @@
 	border: 0;
 	background: transparent;
 }
-.tutu-bar.tutu-compact .tutu-handle { bottom: -11px; }
+.tutu-bar.tutu-compact .tutu-handle { bottom: -9px; }
 .markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(.tutu-compact) {
 	position: relative;
 	min-height: 0;
@@ -216,7 +221,7 @@
 :where(body.is-mobile) .markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(.tutu-compact) { height: 14px; }
 :where(body.is-mobile) .markdown-source-view.mod-cm6 .cm-content .tutu-block:has(.tutu-compact) > .cm-line.tutu-bottom:not(.tutu-empty) { height: 14px; }
 :where(body.is-mobile) .tutu-bar button.tutu-handle::before { inset-block: 4px; }
-:where(body.is-mobile) .tutu-bar { gap: 3px; padding-inline: 3px; }
+:where(body.is-mobile) .tutu-bar { gap: 3px; padding: 0.12rem 3px; }
 :where(body.is-mobile) .tutu-bar:has(.tutu-handle):not(.tutu-compact, :has([aria-expanded="false"])) { padding-bottom: 18px; }
 
 .markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top {
