@@ -228,6 +228,11 @@
 /* On a phone there is no hover. Keep every operation reachable by tap.
    On desktop, retain the title and fold control even when the note loses focus. */
 @media (any-hover: hover) {
+	/* Trace the actual editable area without resizing the field or the selection target. */
+	:where(body:not(.is-mobile)) .tutu-top:not(.tutu-whole) .tutu-bar:hover input[type="text"].tutu-title:not(:focus) {
+		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-normal) 24%, transparent);
+		background: var(--background-primary);
+	}
 	:where(body:not(.is-mobile)) .tutu-block:hover,
 	:where(body:not(.is-mobile)) .cm-focused .tutu-block:has(> .tutu-current),
 	:where(body:not(.is-mobile)) .tutu-bar:is(:hover, :focus-within),

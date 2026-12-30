@@ -2,7 +2,7 @@
 
 Use a compact toolbar in Obsidian Live Preview to choose a language, name a code block, fold it or copy just its contents. Click a line number to highlight the line. Notes remain Markdown.
 
-**0.2.10 · Preview · Obsidian 1.16.0+**  
+**0.2.11 · Preview · Obsidian 1.16.0+**  
 [中文使用说明](#中文使用说明) · [Releases](https://github.com/TuTuSpr/tutu-code-block/releases) · [Example note](Example.md)
 
 ## Try it
@@ -11,7 +11,7 @@ Use a compact toolbar in Obsidian Live Preview to choose a language, name a code
 2. Reopen the vault and enable **TuTu Code Block** in **Settings → Community plugins**. Keep other code block enhancers off while testing.
 3. In Live Preview, use the command palette to run **TuTu Code Block: Insert code block with language**. Select text first to wrap it, or start on an empty line. You can also use Obsidian's built-in slash commands.
 4. Click a language to change it. Edit the title in place. The field starts at about one third of the block width and grows as you type, up to the available space. Press Enter or click away to save, Escape to cancel, or clear it to remove it. Click the arrow to fold. Click a line number to toggle its highlight. Copy excludes the header, line numbers and Markdown fences.
-   Click the empty space between the title field and the language in Live Preview to select the complete Markdown block, even when folded. Use Ctrl/Cmd+C or X, then Ctrl/Cmd+V on an empty line. This includes both fences, language, title and highlights. The copy button still copies only the code.
+   Hover over the header to see the outline of the editable title field. Click the empty space between the title field and the language in Live Preview to select the complete Markdown block, even when folded. Use Ctrl/Cmd+C or X, then Ctrl/Cmd+V on an empty line. This includes both fences, language, title and highlights. The copy button still copies only the code.
 
 5. Wrap is on by default. Turn it off for a horizontal scrollbar on long lines, or swipe within the block on mobile. The header and line numbers stay in place. Use Ctrl+A (Cmd+A on macOS) in the code, or tap Select code in the mobile app. Copy writes to the clipboard without changing the selection.
 6. On desktop, hover over a block or edit its contents to reveal tools. Hover over its header to hide it using the small center arrow. Hover over the code again to restore the header with the down arrow. Mobile controls stay visible. Touchscreen computers keep the compact desktop layout. A folded block keeps its header so you can reopen it.
@@ -32,7 +32,7 @@ Use a compact toolbar in Obsidian Live Preview to choose a language, name a code
 重新打开测试库，在「设置 → 第三方插件」中启用 TuTu Code Block。建议先停用其他代码块增强插件。
 
 - **插入**　在实时预览下按 Ctrl+P，搜索 TuTu，选择「插入代码块并选择语言」。可以先选中多行文字，也可以从空行开始。已启用核心插件「斜杠命令」时，也可以输入 `/` 搜索命令。
-- **编辑**　点块头的语言标签搜索 Java、Shell 或 SQL。点击标题输入框直接输入。输入框默认约占块宽的三分之一，随标题变长扩展，窄屏优先保留操作按钮。回车或点击别处保存，Esc 取消，清空后回车可移除标题。实时预览隐藏首尾标记，修改原始标记请切换到源码模式。
+- **编辑**　点块头的语言标签搜索 Java、Shell 或 SQL。鼠标悬停在标题栏时，细框会标出标题输入范围。点击框内编辑标题，点击框外的空白处选中整块。输入框默认约占块宽的三分之一，随标题变长扩展，窄屏优先保留操作按钮。回车或点击别处保存，Esc 取消，清空后回车可移除标题。实时预览隐藏首尾标记，修改原始标记请切换到源码模式。
 - **空块与间距**　空块显示第 1 行，点正文区域的上下留白也可输入。光标与普通代码行对齐。紧邻的代码块自动留出间距，不为排版写入空行。
 - **文末续写**　点代码块内底边回到代码末行。点末块下方的编辑区可在块外续写。若结束标记就是文档结尾，这次点击会新增一个可撤销的换行。
 - **操作**　点击行号切换重点行，点击箭头折叠或展开，光标移到其他段落时仍可操作标题栏。复制按钮只复制代码正文，保留缩进。
