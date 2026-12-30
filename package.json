@@ -1,6 +1,6 @@
 {
 	"name": "tutu-code-block",
-	"version": "0.2.9",
+	"version": "0.2.10",
 	"description": "Choose a language, name, fold and copy Markdown code blocks in Live Preview.",
 	"main": "main.js",
 	"type": "module",

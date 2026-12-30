@@ -85,7 +85,7 @@
 	align-self: stretch;
 	flex: 1 0 20px;
 	pointer-events: auto;
-	cursor: pointer;
+	cursor: default;
 }
 .tutu-bar .tutu-sr {
 	position: absolute;
@@ -200,7 +200,7 @@
 	--tutu-edge: color-mix(in srgb, var(--interactive-accent) 55%, var(--background-primary));
 }
 /* The overlay also covers empty rows and folded blocks. Exclude the inter-block gap. */
-.tutu-top .tutu-bar { cursor: pointer; }
+.tutu-top .tutu-bar { cursor: default; }
 .tutu-top .tutu-bar input.tutu-title { cursor: text; }
 .tutu-block:has(> .tutu-whole)::after {
 	border-color: var(--interactive-accent);
