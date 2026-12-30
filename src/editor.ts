@@ -2,7 +2,7 @@ import { App, editorLivePreviewField, Notice } from 'obsidian';
 import { EditorSelection, EditorState, Prec, type Range, type Text } from '@codemirror/state';
 import { BlockWrapper, Decoration, EditorView, keymap, ViewPlugin, WidgetType } from '@codemirror/view';
 import { foldedRanges, foldEffect, unfoldEffect } from '@codemirror/language';
-import { blockIndex, body, closingBlock, codeRange, firstBlock, isBlankCodeLine, marked, parseHeader, removalGap, selectWhole, wholeBlock, toggleLine, updateHeader } from './blocks';
+import { blockIndex, body, closingBlock, codeRange, firstBlock, isBlankCodeLine, marked, parseHeader, pastedCodeEnd, removalGap, selectWhole, wholeBlock, toggleLine, updateHeader, virtualRowInput } from './blocks';
 import { control, copyCode, headerHandle, languageName, LanguagePicker, touchControls, tr } from './controls';
 
 import { folded as isFolded } from './folds';
@@ -237,9 +237,11 @@ function clickBoundary(view: EditorView, event: MouseEvent) {
 		const line = doc.lineAt(view.posAtDOM(row));
 		const pos = view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? line.from;
 		view.dispatch({ selection: { anchor: Math.max(line.from, Math.min(pos, line.to)) }, userEvent: 'select.pointer' });
-	} else if (target.classList.contains('tutu-empty-space')) {
-		const row = target.querySelector('.tutu-empty');
+	} else if (target.matches('.tutu-block, .tutu-top, .tutu-empty')) {
+		const row = target.closest('.tutu-block')?.querySelector('.tutu-empty');
 		if (!row) return;
+		const bounds = row.getBoundingClientRect();
+		if (event.clientY < bounds.top - 14 || event.clientY > bounds.bottom + 14) return;
 		view.dispatch({ selection: { anchor: view.posAtDOM(row) }, userEvent: 'select.pointer' });
 	} else if (bottom) {
 		const line = doc.lineAt(view.posAtDOM(bottom));
@@ -266,6 +268,8 @@ export const skipClosingFence = EditorState.transactionFilter.of(tr => {
 	if (!state.field(editorLivePreviewField, false)) return tr;
 	const blocks = state.field(blockIndex).blocks;
 	if (tr.docChanged) {
+		const pasted = pastedCodeEnd(tr);
+		if (pasted !== undefined) return [tr, { sequential: true, selection: { anchor: pasted } }];
 		if (state.field(wholeBlock) !== null && tr.isUserEvent('delete') && state.selection.ranges.length === 1) {
 			const { from, to } = state.selection.main;
 			let exact = false;
@@ -276,20 +280,8 @@ export const skipClosingFence = EditorState.transactionFilter.of(tr => {
 				return [tr, { sequential: true, changes: removalGap(state.doc, from, to) }];
 			}
 		}
-		// With adjacent fences a visual line 1 is just before the closing
-		// marker. Materialize its line break only on the first insertion.
-		const pos = state.selection.main.head;
-		if (!tr.isUserEvent('input') || !state.selection.main.empty ||
-			state.selection.ranges.length !== 1 || state.doc.lineAt(pos).from !== pos) return tr;
-		const empty = closingBlock(state.doc, blocks, pos);
-		if (!empty || empty.end !== state.doc.lineAt(empty.start).to + 1) return tr;
-		let inserted = 0;
-		tr.changes.iterChangedRanges((from, to, start, end) => {
-			if (from === pos && to === pos) inserted = end - start;
-		});
-		if (!inserted) return tr;
-		const anchor = pos + inserted;
-		return [tr, { sequential: true, changes: { from: anchor, insert: '\n' }, selection: { anchor } }];
+		const firstInput = virtualRowInput(tr);
+		return firstInput ? [tr, firstInput] : tr;
 	}
 	if (!tr.selection || tr.selection.ranges.length !== 1 || !tr.selection.main.empty) return tr;
 	const { head, assoc } = tr.selection.main;
@@ -310,7 +302,6 @@ export const skipClosingFence = EditorState.transactionFilter.of(tr => {
 });
 
 const frame = BlockWrapper.create({ tagName: 'div', attributes: { class: 'tutu-block' } });
-const emptySpace = BlockWrapper.create({ tagName: 'div', attributes: { class: 'tutu-empty-space' } });
 const scroll = BlockWrapper.create({ tagName: 'div', attributes: { class: 'tutu-scroll' } });
 const noWrappers = BlockWrapper.set([]);
 
@@ -339,8 +330,9 @@ function decorate(view: EditorView, app: App) {
 		if (!head) continue;
 		const folded = isFolded(state, block);
 		const wrap = !state.field(unwrapped).has(first.from);
+		const count = last.number - first.number - 1;
 		wrappers.push(frame.range(first.from, last.to));
-		if (!wrap && !folded && first.to + 2 < last.from) {
+		if (!wrap && !folded && count > 1) {
 			wrappers.push(scroll.range(first.to + 1, last.from - 1));
 		}
 		if (first.from >= viewport.from) {
@@ -353,16 +345,16 @@ function decorate(view: EditorView, app: App) {
 			ranges.push(Decoration.replace({}).range(first.from, first.to));
 		}
 		if (folded) continue;
-		const count = last.number - first.number - 1;
 		const empty = count === 1 && first.to + 2 === last.from;
-		if (!count || empty) wrappers.push(emptySpace.range(first.to + 1, last.to));
 		const highlights = marked(first.text, count);
 		const min = Math.max(first.number + 1, doc.lineAt(viewport.from).number);
 		const max = Math.min(last.number - 1, doc.lineAt(viewport.to).number);
 		for (let i = min; i <= max; i++) {
 			const n = i - first.number;
 			const pos = doc.line(i).from;
-			const row = highlights?.has(n) ? 'tutu-row tutu-mark' : 'tutu-row';
+			let row = highlights?.has(n) ? 'tutu-row tutu-mark' : 'tutu-row';
+			// Keep a single line in its existing parent during composition.
+			if (!wrap && count === 1 && !empty) row += ' tutu-scroll';
 			ranges.push(Decoration.line({ class: empty ? row + ' tutu-empty' : row }).range(pos));
 			ranges.push(Decoration.widget({ widget: new RowNumber(first.from, n, count), side: -1 }).range(pos));
 		}

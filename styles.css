@@ -277,17 +277,22 @@
 .markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-row {
 	padding-block: var(--tutu-inset, 0px) 0;
 }
-/* Only the wrapper enlarges the hit area. The editor measures a normal line
-   for the caret, including when the closing fence stands in for line 1. */
-.tutu-empty-space {
-	padding-block: 14px;
+/* Give an empty row a generous hit area without reparenting the text
+   node while the IME is composing its first character. */
+.tutu-block:has(> .tutu-empty) {
+	padding-bottom: 14px;
 	cursor: text;
+	background: linear-gradient(transparent var(--tutu-gap, 0px), var(--code-background) var(--tutu-gap, 0px));
 }
-.markdown-source-view.mod-cm6 .cm-content .tutu-empty-space .cm-line.tutu-empty {
+.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(+ .tutu-empty) {
+	padding-bottom: 14px;
+}
+.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-empty {
+	--tutu-inset: 0px;
 	padding-block: 0;
 }
-.markdown-source-view.mod-cm6 .cm-content .tutu-empty-space .cm-line.tutu-bottom:not(.tutu-empty) { height: 0; }
-.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(.tutu-compact):has(+ .tutu-empty-space) { height: 0; }
+.markdown-source-view.mod-cm6 .cm-content .tutu-block > .cm-line.tutu-empty + .cm-line.tutu-bottom { height: 0; }
+.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(.tutu-compact):has(+ .tutu-empty) { height: 14px; }
 .tutu-missing::before,
 .tutu-read > code:empty::before { content: "1"; }
 .tutu-missing::before,
@@ -390,7 +395,7 @@
 	--tutu-track: var(--background-secondary);
 	--tutu-thumb: color-mix(in srgb, var(--text-normal) 55%, var(--background-secondary));
 }
-.markdown-source-view.mod-cm6 .cm-content .tutu-scroll .cm-line.tutu-row {
+.markdown-source-view.mod-cm6 .cm-content :is(.tutu-scroll .cm-line, .cm-line.tutu-scroll).tutu-row {
 	white-space: pre;
 	overflow-wrap: normal;
 	width: auto;
@@ -398,6 +403,7 @@
 	min-width: 0;
 	box-sizing: border-box;
 }
+.markdown-source-view.mod-cm6 .cm-line.tutu-scroll { display: block; }
 /* One grid column keeps even the shortest row as wide as the longest.
    Sticky numbers need the same containing width for the entire scroll. */
 .markdown-source-view.mod-cm6 .tutu-scroll {
@@ -406,11 +412,11 @@
 	display: grid;
 	grid-template-columns: minmax(max-content, 1fr);
 }
-.markdown-source-view.mod-cm6 .cm-content .tutu-scroll .cm-line.tutu-row,
+.markdown-source-view.mod-cm6 .cm-content :is(.tutu-scroll .cm-line, .cm-line.tutu-scroll).tutu-row,
 .tutu-read:not(.tutu-wrap) .tutu-read-line {
 	padding-inline-start: 0 !important;
 }
-.tutu-scroll .cm-line.tutu-row button.tutu-number,
+:is(.tutu-scroll .cm-line, .cm-line.tutu-scroll).tutu-row button.tutu-number,
 .tutu-read:not(.tutu-wrap) .tutu-read-line::before {
 	display: inline-block;
 	position: sticky;
@@ -424,7 +430,7 @@
 	box-shadow: inset -0.5em 0 var(--code-background);
 	border: 0;
 }
-.tutu-scroll .cm-line.tutu-row button.tutu-number:hover { color: var(--text-accent); }
+:is(.tutu-scroll .cm-line, .cm-line.tutu-scroll).tutu-row button.tutu-number:hover { color: var(--text-accent); }
 
 .markdown-rendered pre.tutu-read:not(.tutu-wrap) > code {
 	overflow-wrap: normal;

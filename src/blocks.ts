@@ -1,4 +1,4 @@
-import { StateField, type ChangeSet, Text } from '@codemirror/state';
+import { StateField, type ChangeSet, type Transaction, Text } from '@codemirror/state';
 
 // Keep the menu short. Existing language aliases stay intact until deliberately changed.
 export const languages = [
@@ -209,6 +209,49 @@ export function toggleLine(line: string, index: number, length: number) {
 export function codeRange(doc: Text, block: Block) {
 	const from = doc.lineAt(block.start).to + 1;
 	return { from, to: Math.max(from, block.end - 1) };
+}
+
+// Native paste leaves the caret after the last character of the closing
+// marker. Only move it for a complete, supported block in the pasted range.
+export function pastedCodeEnd(tr: Transaction) {
+	if (!tr.isUserEvent('input.paste') || tr.newSelection.ranges.length !== 1) return;
+	const { head, empty } = tr.newSelection.main;
+	const doc = tr.newDoc;
+	const last = doc.lineAt(head);
+	if (!empty || head !== last.to || !fence.test(last.text)) return;
+	let start: number | undefined;
+	tr.changes.iterChangedRanges((_a, _b, from, to) => {
+		if (to === head && from < last.from) start = from;
+	});
+	if (start === undefined) return;
+	const block = closingBlock(doc, tr.state.field(blockIndex).blocks, head);
+	return block && block.start >= start ? codeRange(doc, block).to : undefined;
+}
+
+// A block with adjacent fences displays a virtual first row. The DOM
+// selection may sit on either side of its hidden replacement. Keep only
+// the typed text in the row and preserve the original closing line.
+export function virtualRowInput(tr: Transaction) {
+	const { doc, selection } = tr.startState;
+	if (!tr.isUserEvent('input') || selection.ranges.length !== 1 || !selection.main.empty) return;
+	const pos = selection.main.head;
+	const marker = doc.lineAt(pos);
+	if (pos !== marker.from) return;
+	const block = closingBlock(doc, tr.startState.field(blockIndex).blocks, pos);
+	if (!block || block.end !== doc.lineAt(block.start).to + 1) return;
+	let change: { from: number; to: number; length: number } | undefined;
+	let count = 0;
+	tr.changes.iterChangedRanges((from, to, start, end) => {
+		count++;
+		if (from >= pos && to <= marker.to && end > start) change = { from, to, length: end - start };
+	});
+	if (!change || count !== 1) return;
+	const anchor = pos + change.length;
+	const end = change.from + change.length;
+	const changes = change.from === pos && change.to === pos
+		? { from: anchor, insert: '\n' }
+		: [{ from: pos, to: change.from }, { from: end, to: end + marker.to - change.to, insert: '\n' + marker.text }];
+	return { sequential: true, changes, selection: { anchor } };
 }
 
 // Mark only explicit header clicks. A hand-made selection must retain normal

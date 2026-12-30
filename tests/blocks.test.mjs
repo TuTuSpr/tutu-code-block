@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EditorState } from '@codemirror/state';
-import { blockIndex, removalGap, selectWhole, wholeBlock, body, closingBlock, codeRange, firstBlock, fenceSelection, inFence, isBlankCodeLine, marked, parseHeader, toggleLine, updateHeader } from '../src/blocks.ts';
+import { blockIndex, removalGap, selectWhole, wholeBlock, body, closingBlock, codeRange, firstBlock, fenceSelection, inFence, isBlankCodeLine, marked, parseHeader, toggleLine, updateHeader, pastedCodeEnd, virtualRowInput } from '../src/blocks.ts';
 
 function editor(doc) {
 	return EditorState.create({ doc, extensions: [blockIndex] });
@@ -221,5 +221,60 @@ test('whole-block removal preserves neighboring content and removes redundant se
 		const cut = state.update({ changes: { from, to } },
 			{ sequential: true, changes: removalGap(state.doc, from, to) });
 		assert.equal(cut.newDoc.toString(), result);
+	}
+});
+
+function liveEditor(doc) {
+	const input = EditorState.transactionFilter.of(tr => {
+		const anchor = pastedCodeEnd(tr);
+		if (anchor !== undefined) return [tr, { sequential: true, selection: { anchor } }];
+		const row = virtualRowInput(tr);
+		return row ? [tr, row] : tr;
+	});
+	return EditorState.create({ doc, extensions: [blockIndex, input] });
+}
+
+test('paste a plain block, click the empty row and type two letters without exposing fences', () => {
+	for (const header of ['```', '```text', '```txt', '```plaintext title:"备注"', '~~~~text']) {
+		const close = header.startsWith('~') ? '~~~~' : '```';
+		for (const blank of ['', '\n']) {
+			const raw = header + '\n' + blank + close;
+			const source = raw + '\n\n';
+			const following = '\n```sql\nselect 1\n```';
+			const pos = source.length + header.length + 1;
+			let state = liveEditor(source + following);
+			state = state.update({ changes: { from: source.length, insert: raw },
+				selection: { anchor: source.length + raw.length }, userEvent: 'input.paste' }).state;
+			assert.equal(state.selection.main.head, pos);
+			assert.equal(state.doc.toString(), source + raw + following);
+			state = state.update({ selection: { anchor: pos }, userEvent: 'select.pointer' }).state;
+			for (const letter of 'ab') state = state.update(state.replaceSelection(letter), { userEvent: 'input.type' }).state;
+			assert.equal(state.doc.toString(), source + header + '\nab\n' + close + following);
+			assert.equal(state.selection.main.head, pos + 2);
+			assert.equal(state.field(blockIndex).blocks.length, 3);
+		}
+	}
+});
+
+test('virtual first row protects the hidden marker during DOM or IME input', () => {
+	const prefix = '```text\n';
+	const marker = '````  ';
+	for (const [start, end] of [[0, 0], [0, marker.length], [2, 2], [marker.length, marker.length]]) {
+		const pos = prefix.length;
+		let state = liveEditor(prefix + marker).update({ selection: { anchor: pos } }).state;
+		state = state.update({ changes: { from: pos + start, to: pos + end, insert: 'a' },
+			selection: { anchor: pos + start + 1 }, userEvent: 'input.type.compose.start' }).state;
+		assert.equal(state.selection.main.head, pos + 1);
+		state = state.update({ changes: { from: pos, to: pos + 1, insert: 'ab' }, userEvent: 'input.type.compose' }).state;
+		assert.equal(state.doc.toString(), prefix + 'ab\n' + marker);
+	}
+});
+
+test('paste keeps the native caret after prose, trailing newlines and unsupported or unfinished blocks', () => {
+	for (const raw of ['ordinary', '```text\nabc\n```\n', '```mermaid\nflowchart LR\n```', '```text\nx', '```']) {
+		const state = liveEditor('').update({ changes: { from: 0, insert: raw },
+			selection: { anchor: raw.length }, userEvent: 'input.paste' }).state;
+		assert.equal(state.doc.toString(), raw);
+		assert.equal(state.selection.main.head, raw.length);
 	}
 });
