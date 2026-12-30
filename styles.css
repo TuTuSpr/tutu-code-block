@@ -177,18 +177,35 @@
 	border-radius: var(--radius-m);
 	background: var(--code-background);
 	--tutu-edge: var(--background-modifier-border);
-}
-/* CodeMirror measures wrapper padding. Margins aren't part of its height map. */
-.tutu-block + .tutu-block {
-	--tutu-gap: 0.85rem;
-	padding-top: var(--tutu-gap);
+	/* CodeMirror measures wrapper padding. Keep the gap outside the border,
+	   and let an existing blank line supply its own space. */
+	--tutu-gap: 0px;
+	--tutu-after: 0px;
+	--tutu-prose-space: 0.75rem;
+	padding-block: var(--tutu-gap) var(--tutu-after);
 	background-clip: content-box;
+}
+.tutu-block + .tutu-block { --tutu-gap: 0.85rem; }
+.cm-line:not(:empty):not(:has(> br:only-child)) + .tutu-block {
+	--tutu-gap: var(--tutu-prose-space);
+}
+.tutu-block:has(+ .cm-line:not(:empty)):not(:has(+ .cm-line > br:only-child)) {
+	--tutu-after: var(--tutu-prose-space);
+}
+/* Margins collapse with the theme's paragraph margins in Reading view. */
+.markdown-rendered :is(p, ul, ol, blockquote, table) + .tutu-read-bar,
+.markdown-rendered :is(.el-p, .el-ul, .el-ol, .el-blockquote, .el-table) + div > .tutu-read-bar:first-child {
+	margin-block-start: 0.75rem;
+}
+.markdown-rendered pre.tutu-read:has(+ :is(p, ul, ol, blockquote, table)),
+.markdown-rendered div:has(+ :is(.el-p, .el-ul, .el-ol, .el-blockquote, .el-table)) > pre.tutu-read:last-child {
+	margin-block-end: max(0.75rem, var(--p-spacing, 0px));
 }
 .markdown-rendered pre.tutu-read + .tutu-read-bar { margin-top: 0.85rem; }
 .tutu-block::after {
 	content: "";
 	position: absolute;
-	inset: var(--tutu-gap, 0px) 0 0;
+	inset: var(--tutu-gap) 0 var(--tutu-after);
 	z-index: 1;
 	border-radius: inherit;
 	border: 1px solid var(--tutu-edge);
@@ -280,19 +297,22 @@
 /* Give an empty row a generous hit area without reparenting the text
    node while the IME is composing its first character. */
 .tutu-block:has(> .tutu-empty) {
-	padding-bottom: 14px;
+	--tutu-empty-pad: 14px;
+	padding-bottom: calc(var(--tutu-empty-pad) + var(--tutu-after));
 	cursor: text;
-	background: linear-gradient(transparent var(--tutu-gap, 0px), var(--code-background) var(--tutu-gap, 0px));
+	background: linear-gradient(transparent var(--tutu-gap),
+		var(--code-background) var(--tutu-gap) calc(100% - var(--tutu-after)),
+		transparent calc(100% - var(--tutu-after)));
 }
 .markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(+ .tutu-empty) {
-	padding-bottom: 14px;
+	padding-bottom: var(--tutu-empty-pad);
 }
 .markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-empty {
 	--tutu-inset: 0px;
 	padding-block: 0;
 }
 .markdown-source-view.mod-cm6 .cm-content .tutu-block > .cm-line.tutu-empty + .cm-line.tutu-bottom { height: 0; }
-.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(.tutu-compact):has(+ .tutu-empty) { height: 14px; }
+.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(.tutu-compact):has(+ .tutu-empty) { height: var(--tutu-empty-pad); }
 .tutu-missing::before,
 .tutu-read > code:empty::before { content: "1"; }
 .tutu-missing::before,

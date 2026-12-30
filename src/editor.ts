@@ -1,221 +1,27 @@
-import { App, editorLivePreviewField, Notice } from 'obsidian';
-import { EditorSelection, EditorState, Prec, type Range, type Text } from '@codemirror/state';
-import { BlockWrapper, Decoration, EditorView, keymap, ViewPlugin, WidgetType } from '@codemirror/view';
-import { foldedRanges, foldEffect, unfoldEffect } from '@codemirror/language';
-import { blockIndex, body, closingBlock, codeRange, firstBlock, isBlankCodeLine, marked, parseHeader, pastedCodeEnd, removalGap, selectWhole, wholeBlock, toggleLine, updateHeader, virtualRowInput } from './blocks';
-import { control, copyCode, headerHandle, languageName, LanguagePicker, touchControls, tr } from './controls';
-
+import { type App, editorLivePreviewField } from 'obsidian';
+import { EditorSelection, EditorState, Prec, type Range } from '@codemirror/state';
+import { BlockWrapper, Decoration, EditorView, keymap, ViewPlugin } from '@codemirror/view';
+import { foldedRanges } from '@codemirror/language';
+import { blockIndex, closingBlock, codeRange, deletesFence, firstBlock, isBlankCodeLine,
+	marked, parseHeader, pastedCodeEnd, removalGap, wholeBlock, virtualRowInput } from './blocks';
 import { folded as isFolded } from './folds';
-import { hiddenHeaders, toggleHeader, toggleWrap, unwrapped } from './wrap';
-
-function selectCode(view: EditorView, start?: number) {
-	const { state } = view;
-	const { from, to } = state.selection.main;
-	const blocks = state.field(blockIndex).blocks;
-	const block = blocks[firstBlock(blocks, start ?? from)];
-	if (!block || (start !== undefined ? start !== block.start : from <= state.doc.lineAt(block.start).to || to >= block.end)) return false;
-	if (!parseHeader(state.doc.lineAt(block.start).text) || isFolded(state, block)) return false;
-	const range = codeRange(state.doc, block);
-	view.dispatch({ selection: { anchor: range.from, head: range.to }, userEvent: 'select' });
-	view.focus();
-	return true;
-}
+import { hiddenHeaders, unwrapped } from './wrap';
+import { canEdit, RowNumber, selectCode, Toolbar } from './widgets';
 
 export const selectBlock = Prec.highest(keymap.of([{ key: 'Mod-a', run: view => selectCode(view) }]));
 
-type Header = NonNullable<ReturnType<typeof parseHeader>>;
-
-function edit(view: EditorView, doc: Text, pos: number, line: string | null, focus = true) {
-	if (view.state.doc !== doc || !view.dom.isConnected) {
-		new Notice(tr('笔记已变化，请重试', 'The note changed. Try again.'));
-		return;
-	}
-	if (line === null) {
-		new Notice(tr('已有参数无法安全修改，请检查源码', 'Check existing parameters in source mode.'));
-		return;
-	}
-	const old = doc.lineAt(pos);
-	if (line !== old.text) {
-		view.dispatch({ changes: { from: old.from, to: old.to, insert: line }, userEvent: 'input' });
-	}
-	if (focus) view.focus();
-}
-
-class RowNumber extends WidgetType {
-	constructor(readonly start: number, readonly number: number, readonly length: number) {
-		super();
-	}
-	eq(other: RowNumber) {
-		return this.start === other.start && this.number === other.number && this.length === other.length;
-	}
-	toDOM(view: EditorView) {
-		const num = view.dom.ownerDocument.createElement('button');
-		num.className = 'tutu-number';
-		num.type = 'button';
-		num.tabIndex = -1;
-		num.textContent = String(this.number);
-		num.setAttribute('aria-label', tr('切换行高亮', 'Toggle line highlight'));
-		num.onclick = event => {
-			event.stopPropagation();
-			const doc = view.state.doc;
-			edit(view, doc, this.start, toggleLine(doc.lineAt(this.start).text, this.number, this.length));
-		};
-		return num;
-	}
-}
-
-// Older WebViews do not yet size text inputs to their content.
-function sizeTitle(input: HTMLInputElement) {
-	if (!input.ownerDocument.defaultView?.CSS.supports('field-sizing', 'content')) {
-		input.size = input.value.replace(/[^\x20-\x7e]/g, 'xx').length + 1;
-	}
-}
-
-class Toolbar extends WidgetType {
-	constructor(
-		readonly app: App, readonly start: number, readonly head: Header, readonly folded: boolean, readonly wrap: boolean, readonly hidden: boolean
-	) { super(); }
-
-	private sameControls(other: Toolbar) {
-		return this.hidden === other.hidden && this.start === other.start && this.folded === other.folded && this.wrap === other.wrap && this.head.label === other.head.label;
-	}
-	eq(other: Toolbar) {
-		return this.sameControls(other) && this.head.title === other.head.title;
-	}
-
-	// A blur can save the title between pointerdown and click on a neighbouring button.
-	// Retain the button and always look up the current end of the block when clicked.
-	updateDOM(dom: HTMLElement, _view: EditorView, previous: this) {
-		if (!previous || !this.sameControls(previous)) return false;
-		const input = dom.querySelector('input');
-		if (!input || input === dom.ownerDocument.activeElement) return false;
-		input.value = this.head.title;
-		sizeTitle(input);
-		return true;
-	}
-
-	toDOM(view: EditorView) {
-		const { start } = this;
-		const current = () => {
-			const blocks = view.state.field(blockIndex).blocks;
-			const block = blocks[firstBlock(blocks, start)];
-			return block?.start === start ? block : undefined;
-		};
-		const bar = view.dom.ownerDocument.createElement('span');
-		bar.className = 'tutu-bar';
-		if (!this.folded) {
-			headerHandle(bar, this.hidden, () => {
-				view.dispatch({ effects: toggleHeader.of(start) });
-				view.requestMeasure();
-			});
-			if (this.hidden) return bar;
-		}
-		bar.addEventListener('focusin', () => {
-			if (view.state.field(wholeBlock) !== null) {
-				view.dispatch({ selection: { anchor: start } });
-			}
-		});
-		const fold = control(bar, 'chevron-down',
-			this.folded ? tr('展开代码', 'Expand code') : tr('折叠代码', 'Fold code'), () => {
-				const block = current();
-				if (!block) return;
-				const { doc, selection } = view.state;
-				const range = { from: doc.lineAt(start).to, to: doc.lineAt(block.end).to };
-				const cursor = selection.main.head;
-				const move = !this.folded && cursor > range.from && cursor <= range.to;
-				const restore = this.folded && cursor >= start && cursor <= range.from;
-				view.dispatch({
-					effects: (this.folded ? unfoldEffect : foldEffect).of(range),
-					selection: move ? { anchor: start } : restore ? { anchor: range.from + 1 } : undefined
-				});
-				view.focus();
-			});
-		fold.setAttribute('aria-expanded', String(!this.folded));
-
-		// Obsidian turns aria-label into a tooltip. Use a native label instead.
-		const label = bar.createEl('label', { cls: 'tutu-title-label' });
-		label.createSpan({ text: tr('代码块标题', 'Code block title') }).className = 'tutu-sr';
-		const title = label.createEl('input', { type: 'text', cls: 'tutu-title' });
-		// A separate hit surface keeps touch browsers from snapping taps
-		// in the gap to the nearest input or language control.
-		const space = label.createSpan({ cls: 'tutu-pick' });
-		const plainClick = (event: MouseEvent) => (event.target === bar || event.target === space) &&
-			!event.button && event.detail <= 1 && !event.defaultPrevented &&
-			!event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
-		bar.onmousedown = event => {
-			// Committing the title on mousedown can replace this widget before click.
-			if (plainClick(event)) event.preventDefault();
-		};
-		bar.onclick = event => {
-			if (!plainClick(event)) return;
-			event.preventDefault();
-			if (!current() || !view.state.field(editorLivePreviewField, false) ||
-				view.state.readOnly || !view.state.facet(EditorView.editable)) return;
-			event.stopPropagation();
-			const index = firstBlock(view.state.field(blockIndex).blocks, start);
-			view.focus(); // Blur saves a pending title and can shift either fence.
-			const block = view.state.field(blockIndex).blocks[index];
-			if (block) view.dispatch(selectWhole(view.state.doc, block));
-		};
-		space.onclick = bar.onclick;
-		title.value = this.head.title;
-		title.spellcheck = false;
-		sizeTitle(title);
-		title.oninput = () => sizeTitle(title);
-		let before: Text | undefined;
-		title.onfocus = () => { before = view.state.doc; };
-		title.onkeydown = event => {
-			event.stopPropagation();
-			if (event.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
-			event.preventDefault();
-			if (event.key === 'Escape') before = undefined;
-			title.blur();
-			view.focus();
-		};
-		title.onblur = () => {
-			const doc = before;
-			before = undefined;
-			if (!bar.isConnected || !current()) return;
-			const line = view.state.doc.lineAt(start).text;
-			const previous = parseHeader(line)?.title ?? '';
-			const value = title.value.trim();
-			title.value = previous;
-			sizeTitle(title);
-			if (!doc || value === previous) return;
-			const next = updateHeader(line, { title: value });
-			if (doc !== view.state.doc) {
-				new Notice(tr('笔记已变化，请重试', 'The note changed. Try again.'));
-			} else if (next === null) {
-				new Notice(value.includes('`') ? tr('标题不能包含反引号', 'Remove backticks from the title')
-					: tr('首行标题参数重复或引号不完整，已保留原文', 'Duplicate or incomplete title. Original text kept.'));
-			} else {
-				title.value = value;
-				sizeTitle(title);
-				edit(view, doc, start, next, false);
-			}
-		};
-
-		control(bar, 'chevrons-up-down', tr('更改语言', 'Change language'), () => {
-			const doc = view.state.doc;
-			new LanguagePicker(this.app, language =>
-				edit(view, doc, start, updateHeader(doc.lineAt(start).text, { language }))).open();
-		}, languageName(this.head.label)).classList.add('tutu-language');
-
-		const wrap = control(bar, 'wrap-text', tr('自动换行', 'Wrap lines'), () => {
-			view.dispatch({ effects: toggleWrap.of(start) });
-			view.requestMeasure();
-		});
-		wrap.setAttribute('aria-pressed', String(this.wrap));
-		if (!this.folded && touchControls(bar)) {
-			control(bar, 'text-select', tr('全选代码', 'Select code'), () => selectCode(view, start))
-				.classList.add('tutu-select');
-		}
-		control(bar, 'copy', tr('复制代码', 'Copy code'), () => {
-			const block = current();
-			if (block) void copyCode(body(view.state.doc, block));
-		});
-		return bar;
-	}
+// The visual gaps are padding on the wrapper, but a click in that padding
+// belongs to the adjacent paragraph. Use the actual border, including zoom.
+function paragraphAtGap(view: EditorView, frame: HTMLElement, y: number) {
+	const border = frame.ownerDocument.defaultView?.getComputedStyle(frame, '::after');
+	if (!border) return;
+	const bounds = frame.getBoundingClientRect();
+	const above = y < bounds.top + parseFloat(border.top);
+	const below = y >= bounds.bottom - parseFloat(border.bottom);
+	const neighbor = above ? frame.previousElementSibling : below ? frame.nextElementSibling : null;
+	if (!neighbor?.matches('.cm-line')) return;
+	const line = view.state.doc.lineAt(view.posAtDOM(neighbor));
+	return above ? line.to : line.from;
 }
 
 // Only inspect the rendered block on a click. The document offset alone
@@ -224,7 +30,7 @@ function clickBoundary(view: EditorView, event: MouseEvent) {
 	if (event.button || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
 		event.detail > 1 || event.defaultPrevented) return;
 	const { state } = view;
-	if (!state.field(editorLivePreviewField, false) || state.readOnly || !state.facet(EditorView.editable) ||
+	if (!state.field(editorLivePreviewField, false) || !canEdit(view) ||
 		(!state.selection.main.empty && state.field(wholeBlock) === null)) return;
 	const target = event.target as HTMLElement;
 	if (!target.closest || target.closest('button, input, a, .tutu-bar, .cm-gutters')) return;
@@ -238,11 +44,11 @@ function clickBoundary(view: EditorView, event: MouseEvent) {
 		const pos = view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? line.from;
 		view.dispatch({ selection: { anchor: Math.max(line.from, Math.min(pos, line.to)) }, userEvent: 'select.pointer' });
 	} else if (target.matches('.tutu-block, .tutu-top, .tutu-empty')) {
+		const gap = target.matches('.tutu-block') ? paragraphAtGap(view, target, event.clientY) : undefined;
 		const row = target.closest('.tutu-block')?.querySelector('.tutu-empty');
-		if (!row) return;
-		const bounds = row.getBoundingClientRect();
-		if (event.clientY < bounds.top - 14 || event.clientY > bounds.bottom + 14) return;
-		view.dispatch({ selection: { anchor: view.posAtDOM(row) }, userEvent: 'select.pointer' });
+		const anchor = gap ?? (row ? view.posAtDOM(row) : undefined);
+		if (anchor === undefined) return;
+		view.dispatch({ selection: { anchor }, userEvent: 'select.pointer' });
 	} else if (bottom) {
 		const line = doc.lineAt(view.posAtDOM(bottom));
 		const block = blocks[firstBlock(blocks, line.from)];
@@ -268,15 +74,18 @@ export const skipClosingFence = EditorState.transactionFilter.of(tr => {
 	if (!state.field(editorLivePreviewField, false)) return tr;
 	const blocks = state.field(blockIndex).blocks;
 	if (tr.docChanged) {
+		if (deletesFence(tr)) return [];
 		const pasted = pastedCodeEnd(tr);
 		if (pasted !== undefined) return [tr, { sequential: true, selection: { anchor: pasted } }];
 		if (state.field(wholeBlock) !== null && tr.isUserEvent('delete') && state.selection.ranges.length === 1) {
 			const { from, to } = state.selection.main;
+			let count = 0;
 			let exact = false;
 			tr.changes.iterChanges((a, b, _c, _d, insert) => {
+				count++;
 				exact = a === from && b === to && !insert.length;
 			});
-			if (exact && tr.newDoc.length === state.doc.length - (to - from)) {
+			if (count === 1 && exact) {
 				return [tr, { sequential: true, changes: removalGap(state.doc, from, to) }];
 			}
 		}
@@ -346,9 +155,9 @@ function decorate(view: EditorView, app: App) {
 		}
 		if (folded) continue;
 		const empty = count === 1 && first.to + 2 === last.from;
-		const highlights = marked(first.text, count);
 		const min = Math.max(first.number + 1, doc.lineAt(viewport.from).number);
 		const max = Math.min(last.number - 1, doc.lineAt(viewport.to).number);
+		const highlights = marked(head, count, min - first.number, max - first.number);
 		for (let i = min; i <= max; i++) {
 			const n = i - first.number;
 			const pos = doc.line(i).from;

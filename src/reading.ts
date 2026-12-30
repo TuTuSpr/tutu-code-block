@@ -40,13 +40,24 @@ export function numberLines(code: HTMLElement, header: string) {
 	if (output.textContent === content) code.replaceChildren(output);
 }
 
+// Section info can hold an entire note. Share one split across a synchronous
+// render batch, then release both references even if the note stays open.
+let sectionCache: { text: string; lines: string[] } | undefined;
+function sectionLines(text: string) {
+	if (sectionCache?.text === text) return sectionCache.lines;
+	if (!sectionCache) queueMicrotask(() => { sectionCache = undefined; });
+	const lines = text.split(/\r?\n/);
+	sectionCache = { text, lines };
+	return lines;
+}
+
 export function decorateReading(el: HTMLElement, ctx: MarkdownPostProcessorContext, app: App) {
 	const code = el.querySelector<HTMLElement>('pre > code');
 	const pre = code?.parentElement;
 	if (!code || !pre || pre.classList.contains('tutu-read') || el.querySelectorAll('pre > code').length !== 1) return;
 	const section = ctx.getSectionInfo(pre);
 	if (!section) return;
-	const lines = section.text.split('\n');
+	const lines = sectionLines(section.text);
 	const start = lines.length === section.lineEnd - section.lineStart + 1 ? 0 : section.lineStart;
 	const end = start + section.lineEnd - section.lineStart;
 	const header = lines[start] ?? '';
@@ -120,7 +131,8 @@ export function decorateReading(el: HTMLElement, ctx: MarkdownPostProcessorConte
 		};
 		void highlightVue(code, text, () => active).then(finish, finish);
 	};
-	const observer = new MutationObserver(render);
+	const Observer = code.ownerDocument.defaultView?.MutationObserver ?? MutationObserver;
+	const observer = new Observer(render);
 	observer.observe(code, { childList: true });
 	render();
 	child.register(() => {
@@ -132,7 +144,8 @@ export function decorateReading(el: HTMLElement, ctx: MarkdownPostProcessorConte
 		bar.remove();
 		pre.classList.remove('tutu-read', 'tutu-closed', 'tutu-wrap', 'tutu-read-empty');
 		for (const span of Array.from(code.querySelectorAll(':scope > .tutu-read-line'))) {
-			span.replaceWith(...Array.from(span.childNodes));
+			while (span.firstChild) code.insertBefore(span.firstChild, span);
+			span.remove();
 		}
 	});
 }

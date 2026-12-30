@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EditorState } from '@codemirror/state';
-import { blockIndex, removalGap, selectWhole, wholeBlock, body, closingBlock, codeRange, firstBlock, fenceSelection, inFence, isBlankCodeLine, marked, parseHeader, toggleLine, updateHeader, pastedCodeEnd, virtualRowInput } from '../src/blocks.ts';
+import { blockIndex, bodyBlock, deletesFence, removalGap, selectWhole, wholeBlock, body, closingBlock, codeRange, firstBlock, fenceSelection, inFence, isBlankCodeLine, marked, parseHeader, toggleLine, updateHeader, pastedCodeEnd, virtualRowInput } from '../src/blocks.ts';
 
 function editor(doc) {
 	return EditorState.create({ doc, extensions: [blockIndex] });
@@ -277,4 +277,68 @@ test('paste keeps the native caret after prose, trailing newlines and unsupporte
 		assert.equal(state.doc.toString(), raw);
 		assert.equal(state.selection.main.head, raw.length);
 	}
+});
+
+test('title and line edits never consume lookalike keys inside other quoted values', () => {
+	const original = '~~~java info:"line title:inside extra hl:1 end" custom=\'🌐 hl:2 test\'';
+	assert.equal(parseHeader(original).title, '');
+	const title = '案例 "文件" hl:2';
+	const titled = updateHeader(original, { title });
+	assert.equal(parseHeader(titled).title, title);
+	assert.equal(toggleLine(titled, 3, 3), titled + ' hl:3');
+	assert.equal(updateHeader(titled, { title: '' }), original);
+	for (const suffix of [' title:"bad hl:1 x', ' title:a title:b', ' other:"oops']) {
+		assert.equal(updateHeader(original + suffix, { title }), null);
+		assert.equal(toggleLine(original + suffix, 2, 3), null);
+	}
+});
+
+test('visible highlights are bounded by the viewport, validation still covers all lines', () => {
+	const head = parseHeader('~~~java hl:1-1000000');
+	assert.deepEqual([...marked(head, 1000000, 87, 89)], [87, 88, 89]);
+	assert.equal(marked(head, 10, 1, 3), null);
+});
+
+test('code selection includes virtual rows but excludes prose, hidden fences and foreign processors', () => {
+	for (const raw of ['', '\n', 'abc\n', 'abc\n\ndef\n']) {
+		const state = editor('before\n~~~text\n' + raw + '~~~\nafter');
+		const { doc } = state;
+		const blocks = state.field(blockIndex).blocks;
+		const block = blocks[0];
+		const { from, to } = codeRange(doc, block);
+		assert.equal(bodyBlock(doc, blocks, from, to), block);
+		assert.equal(bodyBlock(doc, blocks, to, to), block);
+		assert.equal(bodyBlock(doc, blocks, 0, 0), undefined);
+		assert.equal(bodyBlock(doc, blocks, from, to + 1), undefined);
+		assert.equal(bodyBlock(doc, blocks, block.start, from), undefined);
+	}
+	const other = editor('~~~mermaid\n~~~');
+	assert.equal(bodyBlock(other.doc, other.field(blockIndex).blocks, 11, 11), undefined);
+});
+
+test('collapsed deletion cannot cross a hidden boundary, but normal deletion and cuts still work', () => {
+	for (const raw of ['', '\n', 'abc\n']) {
+		const state = editor('before\n~~~text\n' + raw + '~~~\nafter');
+		const block = state.field(blockIndex).blocks[0];
+		const { from, to } = codeRange(state.doc, block);
+		for (const [anchor, start] of [[from, from - 1], [to, to]]) {
+			const at = state.update({ selection: { anchor } }).state;
+			assert.ok(deletesFence(at.update({ changes: { from: start, to: start + 1 }, userEvent: 'delete.forward' })));
+		}
+		const selected = state.update(selectWhole(state.doc, block)).state;
+		assert.equal(deletesFence(selected.update(selected.replaceSelection(''), { userEvent: 'delete.cut' })), false);
+		if (from < to) {
+			const at = state.update({ selection: { anchor: from } }).state;
+			assert.equal(deletesFence(at.update({ changes: { from, to: from + 1 }, userEvent: 'delete.forward' })), false);
+		}
+	}
+});
+
+test('click below a final virtual row inserts the new line outside the fence', () => {
+	const original = '~~~text\n~~~';
+	const at = liveEditor(original).update({ selection: { anchor: 8 } }).state;
+	const tr = at.update({ changes: { from: original.length, insert: '\n' },
+		selection: { anchor: original.length + 1 }, userEvent: 'input.tutu' });
+	assert.equal(tr.newDoc.toString(), original + '\n');
+	assert.equal(tr.newSelection.main.head, original.length + 1);
 });

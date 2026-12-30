@@ -13,7 +13,7 @@ interface Prism {
 
 // Vue single-file components contain markup with embedded script and style.
 // Use the host grammars and build text nodes only. Never insert note HTML.
-function append(parent: HTMLElement, part: TokenPart) {
+function append(parent: HTMLElement | DocumentFragment, part: TokenPart) {
 	if (typeof part === 'string') {
 		parent.append(part);
 	} else if (Array.isArray(part)) {
@@ -32,7 +32,7 @@ export async function highlightVue(code: HTMLElement, text: string, active: () =
 	const { vue, markup, html } = prism.languages;
 	const grammar = vue ?? markup ?? html;
 	if (!grammar) return;
-	const output = code.ownerDocument.createElement('code');
+	const output = code.ownerDocument.createDocumentFragment();
 	append(output, prism.tokenize(text, grammar));
-	if (output.textContent === text) code.replaceChildren(...Array.from(output.childNodes));
+	if (output.textContent === text) code.replaceChildren(output);
 }

@@ -2,7 +2,7 @@
 
 Use a compact toolbar in Obsidian Live Preview to choose a language, name a code block, fold it or copy just its contents. Click a line number to highlight the line. Notes remain Markdown.
 
-**0.2.12 · Preview · Obsidian 1.16.0+**  
+**0.2.13 · Preview · Obsidian 1.16.0+**  
 [中文使用说明](#中文使用说明) · [Releases](https://github.com/TuTuSpr/tutu-code-block/releases) · [Example note](Example.md)
 
 ## Try it
@@ -16,7 +16,7 @@ Use a compact toolbar in Obsidian Live Preview to choose a language, name a code
 5. Wrap is on by default. Turn it off for a horizontal scrollbar on long lines, or swipe within the block on mobile. The header and line numbers stay in place. Use Ctrl+A (Cmd+A on macOS) in the code, or tap Select code in the mobile app. Copy writes to the clipboard without changing the selection.
 6. On desktop, hover over a block or edit its contents to reveal tools. Hover over its header to hide it using the small center arrow. Hover over the code again to restore the header with the down arrow. Mobile controls stay visible. Touchscreen computers keep the compact desktop layout. A folded block keeps its header so you can reopen it.
 7. In Reading view, resize a tall block using the lower corner on desktop. Switch to Source mode to see the underlying Markdown. In Live Preview the closing fence stays hidden, including during selection and keyboard navigation.
-8. Tap anywhere in the empty body to type on line 1. The extra space around the line keeps the caret at normal size. Adjacent blocks get visual spacing without changing the note. Click below a final block to continue writing outside it. If the note ends on the closing fence, this click creates one undoable newline.
+8. Tap anywhere in the empty body to type on line 1. The extra space around the line keeps the caret at normal size. Adjacent blocks retain their spacing. A paragraph directly next to a block gets a visual gap without adding blank lines to the note. Click below a final block to continue writing outside it. If the note ends on the closing fence, this click creates one undoable newline.
 
 ## 中文使用说明
 
@@ -33,7 +33,7 @@ Use a compact toolbar in Obsidian Live Preview to choose a language, name a code
 
 - **插入**　在实时预览下按 Ctrl+P，搜索 TuTu，选择「插入代码块并选择语言」。可以先选中多行文字，也可以从空行开始。已启用核心插件「斜杠命令」时，也可以输入 `/` 搜索命令。
 - **编辑**　点块头的语言标签搜索 Java、Shell 或 SQL。鼠标悬停在标题栏时，细框会标出标题输入范围。点击框内编辑标题，点击框外的空白处选中整块。输入框默认约占块宽的三分之一，随标题变长扩展，窄屏优先保留操作按钮。回车或点击别处保存，Esc 取消，清空后回车可移除标题。实时预览隐藏首尾标记，修改原始标记请切换到源码模式。
-- **空块与间距**　空块显示第 1 行，点正文区域的上下留白也可输入。光标与普通代码行对齐。紧邻的代码块自动留出间距，不为排版写入空行。
+- **空块与间距**　空块显示第 1 行，点正文区域的上下留白也可输入。光标与普通代码行对齐。相邻代码块间距保持不变，紧邻文字时在上下留出间距。已有空行时不叠加，不为排版写入空行。
 - **文末续写**　点代码块内底边回到代码末行。点末块下方的编辑区可在块外续写。若结束标记就是文档结尾，这次点击会新增一个可撤销的换行。
 - **操作**　点击行号切换重点行，点击箭头折叠或展开，光标移到其他段落时仍可操作标题栏。复制按钮只复制代码正文，保留缩进。
 - **换行**　实时预览和阅读视图默认开启自动换行。按换行图标可单独关闭，长行可在块内拖动滚动条，手机可横滑。行号和标题栏保持在原位，宽度跟随所在编辑栏。
@@ -74,5 +74,7 @@ No account, network requests, telemetry or external file access. Clipboard acces
 ## Development
 
 Use Node.js 24 and npm. Run `npm ci`, `npm run lint`, `npm test` and `npm run build`. Use `npm run dev` for watch mode. The build uses Obsidian's provided CodeMirror packages. Copy only the three runtime files into a test vault.
+
+See the [release checklist](QA.md) for the feature baseline and repeatable manual checks.
 
 The public preview has no project license selected yet. See [third-party notices](THIRD-PARTY-NOTICES.md) for the upstream template. Community directory submission is pending.

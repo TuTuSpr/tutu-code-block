@@ -22,6 +22,26 @@ const fence = /^( {0,3})(`{3,}|~{3,})(.*)$/;
 const titleToken = /(?:^|\s)title\s*[:=](?:\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?![\w-]+[:=])[^\s"']+)|(?=\s*(?:$|[\w-]+[:=])))(?=\s|$)/i;
 const hasTitle = /(?:^|\s)title\s*[:=]/i;
 
+// Match metadata only outside quoted values, preserving UTF-16 offsets.
+// Unmatched quotes make edits ambiguous, so leave the source alone.
+function metadata(suffix: string) {
+	if (!suffix) return { masked: '', title: null, value: '' };
+	let complete = true;
+	const masked = suffix.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|["']/g, part => {
+		if (part.length === 1) {
+			complete = false;
+			return part;
+		}
+		return part.slice(0, 1) + 'x'.repeat(part.length - 2) + part.slice(-1);
+	});
+	if (!complete) return null;
+	const title = titleToken.exec(masked);
+	if (hasTitle.test(masked.replace(titleToken, ''))) return null;
+	const end = title ? title.index + title[0].length : 0;
+	const value = title?.[1] ? decodeTitle(suffix.slice(end - title[1].length, end)) : '';
+	return { masked, title, value };
+}
+
 function decodeTitle(value: string) {
 	if (value.startsWith('"')) {
 		try { return String(JSON.parse(value)); } catch { return value.slice(1, -1); }
@@ -39,8 +59,8 @@ export function parseHeader(line: string) {
 	const label = language ? labels.get(language.toLowerCase()) : 'Plain text';
 	if (!label) return null; // Leave Mermaid, Bases, queries and other processors alone.
 	const suffix = rest.slice(first?.[0].length ?? 0);
-	const title = decodeTitle(titleToken.exec(suffix)?.[1] ?? '');
-	return { ticks, indent, language, label, title, suffix };
+	const meta = metadata(suffix);
+	return { ticks, indent, language, label, title: meta?.value ?? '', suffix, meta };
 }
 
 export function updateHeader(line: string, edit: { language: string } | { title: string }) {
@@ -54,12 +74,13 @@ export function updateHeader(line: string, edit: { language: string } | { title:
 	}
 	const title = edit.title.trim();
 	if (/[\r\n`]/.test(title)) return null;
-	// Refuse ambiguous metadata instead of inserting a second title.
-	const suffix = head.suffix;
-	if (hasTitle.test(suffix.replace(titleToken, ''))) return null;
+	if (!head.meta) return null;
 	const token = title ? ' title:' + JSON.stringify(title) : '';
-	if (titleToken.test(suffix)) return line.slice(0, line.length - suffix.length)
-		+ suffix.replace(titleToken, () => token);
+	const match = head.meta.title;
+	if (match) {
+		const start = line.length - head.suffix.length + match.index;
+		return line.slice(0, start) + token + line.slice(start + match[0].length);
+	}
 	if (!title) return line;
 	return line.trimEnd() + (head.language ? '' : 'text') + token;
 }
@@ -116,7 +137,7 @@ function refresh(old: Marker[], before: Text, doc: Text, changes: ChangeSet) {
 	const affected: [number, number][] = [];
 	changes.iterChangedRanges((a, b, c, d) => {
 		affected.push([before.lineAt(a).from, before.lineAt(b).to]);
-		next.push(...markers(doc, c, d));
+		for (const marker of markers(doc, c, d)) next.push(marker);
 	});
 	// Changed ranges and old markers are already sorted. Walk both once.
 	let index = 0;
@@ -173,8 +194,12 @@ export function fenceSelection(code: string, language: string) {
 
 // Only own numeric hl: values. Never simplify another plugin's expressions.
 const highlights = /(?:^|\s)hl:(\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*)\b(?=\s|$)/;
-export function marked(line: string, length: number) {
-	const meta = parseHeader(line)?.suffix.replace(titleToken, '') ?? '';
+export type Header = NonNullable<ReturnType<typeof parseHeader>>;
+
+export function marked(line: string | Header, length: number, min = 1, max = length) {
+	const head = typeof line === 'string' ? parseHeader(line) : line;
+	if (!head?.meta) return null;
+	const meta = head.meta.masked;
 	const token = highlights.exec(meta);
 	if (/(^|\s)hl[:=]/i.test(meta.replace(highlights, ''))) return null;
 	const lines = new Set<number>();
@@ -182,22 +207,21 @@ export function marked(line: string, length: number) {
 		for (const part of token[1].split(',')) {
 			const [start = 0, end = start] = part.split('-').map(Number);
 			if (!start || end < start || end > length) return null;
-			for (let i = start; i <= end; i++) lines.add(i);
+			for (let i = Math.max(min, start); i <= Math.min(max, end); i++) lines.add(i);
 		}
 	}
 	return lines;
 }
 
 export function toggleLine(line: string, index: number, length: number) {
-	const lines = marked(line, length);
+	const head = parseHeader(line);
+	if (!head?.meta) return null;
+	const lines = marked(head, length);
 	if (!lines || index < 1 || index > length) return null;
 	if (!lines.delete(index)) lines.add(index);
 	const token = lines.size ? ' hl:' + [...lines].sort((a, b) => a - b).join(',') : '';
-	const head = parseHeader(line);
-	if (!head) return null;
 	const suffix = head.suffix;
-	// Mask title contents while locating metadata, keeping character offsets stable.
-	const match = highlights.exec(suffix.replace(titleToken, s => ' '.repeat(s.length)));
+	const match = highlights.exec(head.meta.masked);
 	if (match) {
 		const start = line.length - suffix.length + match.index;
 		return line.slice(0, start) + token + line.slice(start + match[0].length);
@@ -209,6 +233,32 @@ export function toggleLine(line: string, index: number, length: number) {
 export function codeRange(doc: Text, block: Block) {
 	const from = doc.lineAt(block.start).to + 1;
 	return { from, to: Math.max(from, block.end - 1) };
+}
+
+// All editing commands share the same bounds, including the virtual
+// first row (from === to === block.end for adjacent fences).
+export function bodyBlock(doc: Text, blocks: readonly Block[], from: number, to: number) {
+	const block = blocks[firstBlock(blocks, from)];
+	if (!block || from <= block.start || to > block.end) return;
+	const range = codeRange(doc, block);
+	if (from < range.from || to > range.to || !parseHeader(doc.lineAt(block.start).text)) return;
+	return block;
+}
+
+// A collapsed Backspace/Delete must not join visible code to a hidden
+// fence. Explicit selections (including cutting a whole block) are valid.
+export function deletesFence(tr: Transaction) {
+	const state = tr.startState;
+	const { main, ranges } = state.selection;
+	if (!tr.isUserEvent('delete') || ranges.length !== 1 || !main.empty) return false;
+	const block = bodyBlock(state.doc, state.field(blockIndex).blocks, main.head, main.head);
+	if (!block) return false;
+	const range = codeRange(state.doc, block);
+	let crosses = false;
+	tr.changes.iterChangedRanges((from, to) => {
+		if (from <= main.head && to >= main.head && (from < range.from || to > range.to)) crosses = true;
+	});
+	return crosses;
 }
 
 // Native paste leaves the caret after the last character of the closing
@@ -233,7 +283,7 @@ export function pastedCodeEnd(tr: Transaction) {
 // the typed text in the row and preserve the original closing line.
 export function virtualRowInput(tr: Transaction) {
 	const { doc, selection } = tr.startState;
-	if (!tr.isUserEvent('input') || selection.ranges.length !== 1 || !selection.main.empty) return;
+	if (!tr.isUserEvent('input') || tr.isUserEvent('input.tutu') || selection.ranges.length !== 1 || !selection.main.empty) return;
 	const pos = selection.main.head;
 	const marker = doc.lineAt(pos);
 	if (pos !== marker.from) return;
