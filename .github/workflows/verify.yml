@@ -1,9 +1,15 @@
-name: Verify and preview
+name: Verify and release
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      channel:
+        description: Release channel
+        type: choice
+        default: preview
+        options: [preview, stable]
 
 permissions:
   contents: read
@@ -34,7 +40,7 @@ jobs:
           path: tutu-code-block/
           if-no-files-found: error
 
-  preview:
+  release:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: check
     runs-on: ubuntu-latest
@@ -45,13 +51,18 @@ jobs:
         with:
           name: tutu-code-block
           path: tutu-code-block
-      - name: Publish preview for manual testing
+      - name: Publish verified plugin
         env:
+          CHANNEL: ${{ inputs.channel }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           version=$(node -p 'require("./tutu-code-block/manifest.json").version')
           zip -r "tutu-code-block-$version.zip" tutu-code-block
+          args=()
+          if [[ "$CHANNEL" != "stable" ]]; then
+            args+=(--prerelease)
+          fi
           gh release create "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --title "TuTu Code Block $version" \
-            --notes "Preview for manual testing in a separate vault. Extract the ZIP inside .obsidian/plugins/. Requires Obsidian 1.16.0 or later. Not listed in the community directory. License pending." \
+            "${args[@]}" --title "TuTu Code Block $version" \
+            --notes "Edit code blocks in Live Preview. Add titles, highlight lines, fold snippets and move a whole example with its metadata. Requires Obsidian 1.16.0+. For manual installation, extract the plugin ZIP inside .obsidian/plugins/. See README.md for English and Simplified Chinese instructions. Apache License 2.0 with Commons Clause 1.0." \
             tutu-code-block/main.js tutu-code-block/manifest.json tutu-code-block/styles.css "tutu-code-block-$version.zip"

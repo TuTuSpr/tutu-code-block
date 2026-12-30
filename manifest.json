@@ -1,10 +1,10 @@
 {
 	"id": "tutu-code-block",
 	"name": "TuTu Code Block",
-	"version": "0.2.13",
+	"version": "1.0.0",
 	"minAppVersion": "1.16.0",
-	"description": "Choose a language, name, fold and copy Markdown code blocks in Live Preview.",
-	"author": "TuTuSpr",
+	"description": "Edit code blocks in Live Preview. Add titles, highlight lines, fold long snippets, and copy the code or move the whole block.",
+	"author": "James Zhang",
 	"authorUrl": "https://github.com/TuTuSpr",
 	"isDesktopOnly": false
 }

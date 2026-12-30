@@ -1,4 +1,4 @@
-# TuTu Code Block 预览版验收清单
+# TuTu Code Block 发布验收清单
 
 本清单从 0.2.13 起记录已确认的交互。后续修复默认保持这些行为。新增功能或修改笔记格式需要单独评估。
 
@@ -6,7 +6,7 @@
 
 1. 使用 Node.js 24 和锁文件执行 `npm ci`、`npm run lint`、`npm test`、`npm run build`、`node --check main.js`。检查 `npm audit` 的结果及其覆盖范围。
 2. 确认 package.json、manifest.json 与 versions.json 版本一致，ZIP 只包含插件目录下的 main.js、styles.css 和 manifest.json。记录提交、运行文件摘要和实测宿主版本。
-3. 使用单独的测试库，保留原始 Markdown 副本。从上一预览版覆盖升级，重启后分别检查实时预览、阅读和源码模式。检查浅色、深色、窄窗口、手机竖屏和软键盘弹出后的布局。
+3. 使用单独的测试库，保留原始 Markdown 副本。从上一版本覆盖升级，重启后分别检查实时预览、阅读和源码模式。检查浅色、深色、窄窗口、手机竖屏和软键盘弹出后的布局。
 4. 将以下内容原样放入测试笔记。再分别测试文末有换行和没有换行的副本。
 
 ````md
