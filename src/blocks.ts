@@ -210,3 +210,35 @@ export function codeRange(doc: Text, block: Block) {
 	const from = doc.lineAt(block.start).to + 1;
 	return { from, to: Math.max(from, block.end - 1) };
 }
+
+// Mark only explicit header clicks. A hand-made selection must retain normal
+// text editing semantics, even when it happens to match the same range.
+export function selectWhole(doc: Text, block: Block) {
+	return {
+		selection: { anchor: doc.lineAt(block.end).to, head: block.start },
+		userEvent: 'select.tutuBlock'
+	};
+}
+
+export const wholeBlock = StateField.define<number | null>({
+	create: () => null,
+	update(value, tr) {
+		if (tr.docChanged) return null;
+		if (!tr.selection) return value;
+		return tr.isUserEvent('select.tutuBlock') ? tr.selection.main.from : null;
+	}
+});
+
+// Only consume the line separator *after* the clipboard text was determined.
+// Collapse a redundant pair of empty separators, never whitespace in other lines.
+export function removalGap(doc: Text, from: number, to: number) {
+	const before = from > 0;
+	const after = to < doc.length;
+	const blankBefore = before && !doc.lineAt(from - 1).length;
+	const blankAfter = after && !doc.lineAt(to + 1).length;
+	const left = before && (!after || (blankBefore && blankAfter)) ? 1 : 0;
+	const right = after ? 1 : 0;
+	const leading = !before && blankAfter && to + 1 < doc.length ? 1 : 0;
+	const trailing = !after && blankBefore && from > 1 ? 1 : 0;
+	return { from: from - left - trailing, to: from + right + leading };
+}

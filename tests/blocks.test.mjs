@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EditorState } from '@codemirror/state';
-import { blockIndex, body, closingBlock, codeRange, firstBlock, fenceSelection, inFence, isBlankCodeLine, marked, parseHeader, toggleLine, updateHeader } from '../src/blocks.ts';
+import { blockIndex, removalGap, selectWhole, wholeBlock, body, closingBlock, codeRange, firstBlock, fenceSelection, inFence, isBlankCodeLine, marked, parseHeader, toggleLine, updateHeader } from '../src/blocks.ts';
 
 function editor(doc) {
 	return EditorState.create({ doc, extensions: [blockIndex] });
@@ -187,4 +187,39 @@ test('only blank body lines in enhanced blocks need code-side caret alignment', 
 		if (isBlankCodeLine(state.doc, blocks, state.doc.line(n).from)) aligned.push(n);
 	}
 	assert.deepEqual(aligned, [3, 5, 7, 11]);
+});
+
+test('header selection preserves the exact source independent of language or length', () => {
+	for (const lang of ['java', 'sql', 'shell', 'javascript', 'vue', 'json', 'yaml', 'powershell', 'text']) {
+		const source = '  ~~~~' + lang + ' title:"说明" hl:2\n\n\tx   \n\n~~~~  ';
+		const state = EditorState.create({ doc: 'before\n' + source + '\n~~~\n~~~', extensions: [blockIndex, wholeBlock] });
+		const block = state.field(blockIndex).blocks[0];
+		const picked = state.update(selectWhole(state.doc, block)).state;
+		const { from, to, head } = picked.selection.main;
+		assert.equal(picked.sliceDoc(from, to), source);
+		assert.equal(head, block.start);
+		assert.equal(picked.field(wholeBlock), from);
+		assert.equal(picked.update({ selection: { anchor: from, head: to } }).state.field(wholeBlock), null);
+		assert.equal(picked.update({ changes: { from, to } }).state.field(wholeBlock), null);
+	}
+});
+
+test('whole-block removal preserves neighboring content and removes redundant separators', () => {
+	const code = '~~~text\n~~~';
+	for (const [left, right, result] of [
+		['', '', ''], ['', '\nnext', 'next'], ['', '\n\nnext', 'next'],
+		['prev\n', '', 'prev'], ['prev\n\n', '', 'prev'],
+		['prev\n', '\nnext', 'prev\nnext'], ['prev\n\n', '\n\nnext', 'prev\n\nnext'],
+		['prev\n\n', '\nnext', 'prev\n\nnext'], ['prev\n', '\n\nnext', 'prev\n\nnext'],
+		['prev\n \n', '\n\nnext', 'prev\n \n\nnext'],
+		['~~~java\nx\n~~~\n', '\n~~~sql\ny\n~~~', '~~~java\nx\n~~~\n~~~sql\ny\n~~~']
+	]) {
+		const state = editor(left + code + right);
+		const block = state.field(blockIndex).blocks.find(b => b.start === left.length);
+		const { head: from, anchor: to } = selectWhole(state.doc, block).selection;
+		assert.equal(state.sliceDoc(from, to), code);
+		const cut = state.update({ changes: { from, to } },
+			{ sequential: true, changes: removalGap(state.doc, from, to) });
+		assert.equal(cut.newDoc.toString(), result);
+	}
 });

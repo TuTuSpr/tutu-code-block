@@ -1,6 +1,6 @@
 import { codeFolding } from '@codemirror/language';
 import { Notice, Plugin } from 'obsidian';
-import { blockIndex, fenceSelection, inFence } from './blocks';
+import { blockIndex, fenceSelection, inFence, wholeBlock } from './blocks';
 import { LanguagePicker, tr } from './controls';
 import { rememberFolds } from './folds';
 import { hiddenHeaders, unwrapped } from './wrap';
@@ -10,7 +10,7 @@ import { decorateReading } from './reading';
 export default class TuTuCodeBlock extends Plugin {
 	onload() {
 		this.registerEditorExtension([
-			blockIndex, codeFolding(), unwrapped, hiddenHeaders, skipClosingFence,
+			blockIndex, codeFolding(), unwrapped, hiddenHeaders, wholeBlock, skipClosingFence,
 			selectBlock, liveBlocks(this.app), rememberFolds(this.app)
 		]);
 		this.registerMarkdownPostProcessor((el, ctx) => decorateReading(el, ctx, this.app));

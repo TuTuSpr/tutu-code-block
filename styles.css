@@ -75,11 +75,17 @@
 	box-sizing: border-box;
 	flex: 0 1 auto;
 	width: auto;
-	min-width: min(33.333cqi, 100%);
+	min-width: min(33.333cqi, max(0px, 100% - 20px));
 	max-width: 100%;
 	border-radius: var(--radius-s);
 	field-sizing: content;
 	pointer-events: auto;
+}
+.tutu-bar .tutu-pick {
+	align-self: stretch;
+	flex: 1 0 20px;
+	pointer-events: auto;
+	cursor: pointer;
 }
 .tutu-bar .tutu-sr {
 	position: absolute;
@@ -193,6 +199,14 @@
 .tutu-block:focus-within {
 	--tutu-edge: color-mix(in srgb, var(--interactive-accent) 55%, var(--background-primary));
 }
+/* The overlay also covers empty rows and folded blocks. Exclude the inter-block gap. */
+.tutu-top .tutu-bar { cursor: pointer; }
+.tutu-top .tutu-bar input.tutu-title { cursor: text; }
+.tutu-block:has(> .tutu-whole)::after {
+	border-color: var(--interactive-accent);
+	background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+}
+.tutu-block:has(> .tutu-whole) .tutu-bar input.tutu-title { z-index: auto; }
 .tutu-bar.tutu-compact {
 	height: 0;
 	padding: 0;

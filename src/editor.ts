@@ -2,7 +2,7 @@ import { App, editorLivePreviewField, Notice } from 'obsidian';
 import { EditorSelection, EditorState, Prec, type Range, type Text } from '@codemirror/state';
 import { BlockWrapper, Decoration, EditorView, keymap, ViewPlugin, WidgetType } from '@codemirror/view';
 import { foldedRanges, foldEffect, unfoldEffect } from '@codemirror/language';
-import { blockIndex, body, closingBlock, codeRange, firstBlock, isBlankCodeLine, marked, parseHeader, toggleLine, updateHeader } from './blocks';
+import { blockIndex, body, closingBlock, codeRange, firstBlock, isBlankCodeLine, marked, parseHeader, removalGap, selectWhole, wholeBlock, toggleLine, updateHeader } from './blocks';
 import { control, copyCode, headerHandle, languageName, LanguagePicker, touchControls, tr } from './controls';
 
 import { folded as isFolded } from './folds';
@@ -110,6 +110,11 @@ class Toolbar extends WidgetType {
 			});
 			if (this.hidden) return bar;
 		}
+		bar.addEventListener('focusin', () => {
+			if (view.state.field(wholeBlock) !== null) {
+				view.dispatch({ selection: { anchor: start } });
+			}
+		});
 		const fold = control(bar, 'chevron-down',
 			this.folded ? tr('展开代码', 'Expand code') : tr('折叠代码', 'Fold code'), () => {
 				const block = current();
@@ -131,6 +136,28 @@ class Toolbar extends WidgetType {
 		const label = bar.createEl('label', { cls: 'tutu-title-label' });
 		label.createSpan({ text: tr('代码块标题', 'Code block title') }).className = 'tutu-sr';
 		const title = label.createEl('input', { type: 'text', cls: 'tutu-title' });
+		// A separate hit surface keeps touch browsers from snapping taps
+		// in the gap to the nearest input or language control.
+		const space = label.createSpan({ cls: 'tutu-pick' });
+		const plainClick = (event: MouseEvent) => (event.target === bar || event.target === space) &&
+			!event.button && event.detail <= 1 && !event.defaultPrevented &&
+			!event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
+		bar.onmousedown = event => {
+			// Committing the title on mousedown can replace this widget before click.
+			if (plainClick(event)) event.preventDefault();
+		};
+		bar.onclick = event => {
+			if (!plainClick(event)) return;
+			event.preventDefault();
+			if (!current() || !view.state.field(editorLivePreviewField, false) ||
+				view.state.readOnly || !view.state.facet(EditorView.editable)) return;
+			event.stopPropagation();
+			const index = firstBlock(view.state.field(blockIndex).blocks, start);
+			view.focus(); // Blur saves a pending title and can shift either fence.
+			const block = view.state.field(blockIndex).blocks[index];
+			if (block) view.dispatch(selectWhole(view.state.doc, block));
+		};
+		space.onclick = bar.onclick;
 		title.value = this.head.title;
 		title.spellcheck = false;
 		sizeTitle(title);
@@ -198,13 +225,19 @@ function clickBoundary(view: EditorView, event: MouseEvent) {
 		event.detail > 1 || event.defaultPrevented) return;
 	const { state } = view;
 	if (!state.field(editorLivePreviewField, false) || state.readOnly || !state.facet(EditorView.editable) ||
-		!state.selection.main.empty) return;
+		(!state.selection.main.empty && state.field(wholeBlock) === null)) return;
 	const target = event.target as HTMLElement;
 	if (!target.closest || target.closest('button, input, a, .tutu-bar, .cm-gutters')) return;
 	const { doc } = state;
 	const blocks = state.field(blockIndex).blocks;
 	const bottom = target.closest('.tutu-bottom');
-	if (target.classList.contains('tutu-empty-space')) {
+	if (state.field(wholeBlock) !== null && target.closest('.tutu-row')) {
+		// Some touch WebViews keep the full selection on a tap inside it.
+		const row = target.closest('.tutu-row')!;
+		const line = doc.lineAt(view.posAtDOM(row));
+		const pos = view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? line.from;
+		view.dispatch({ selection: { anchor: Math.max(line.from, Math.min(pos, line.to)) }, userEvent: 'select.pointer' });
+	} else if (target.classList.contains('tutu-empty-space')) {
 		const row = target.querySelector('.tutu-empty');
 		if (!row) return;
 		view.dispatch({ selection: { anchor: view.posAtDOM(row) }, userEvent: 'select.pointer' });
@@ -233,6 +266,16 @@ export const skipClosingFence = EditorState.transactionFilter.of(tr => {
 	if (!state.field(editorLivePreviewField, false)) return tr;
 	const blocks = state.field(blockIndex).blocks;
 	if (tr.docChanged) {
+		if (state.field(wholeBlock) !== null && tr.isUserEvent('delete') && state.selection.ranges.length === 1) {
+			const { from, to } = state.selection.main;
+			let exact = false;
+			tr.changes.iterChanges((a, b, _c, _d, insert) => {
+				exact = a === from && b === to && !insert.length;
+			});
+			if (exact && tr.newDoc.length === state.doc.length - (to - from)) {
+				return [tr, { sequential: true, changes: removalGap(state.doc, from, to) }];
+			}
+		}
 		// With adjacent fences a visual line 1 is just before the closing
 		// marker. Materialize its line break only on the first insertion.
 		const pos = state.selection.main.head;
@@ -285,6 +328,7 @@ function decorate(view: EditorView, app: App) {
 	const ranges: Range<Decoration>[] = [];
 	const wrappers: Range<BlockWrapper>[] = [];
 	const active = currentBlock(state);
+	const selected = state.field(wholeBlock);
 	const blocks = state.field(blockIndex).blocks;
 	for (let index = firstBlock(blocks, viewport.from); index < blocks.length; index++) {
 		const block = blocks[index]!;
@@ -301,7 +345,8 @@ function decorate(view: EditorView, app: App) {
 		}
 		if (first.from >= viewport.from) {
 			const bar = new Toolbar(app, block.start, head, folded, wrap, state.field(hiddenHeaders).has(first.from));
-			const top = folded ? 'tutu-top tutu-folded' : 'tutu-top';
+			let top = folded ? 'tutu-top tutu-folded' : 'tutu-top';
+			if (selected === first.from) top += ' tutu-whole';
 			ranges.push(Decoration.line({ class: active === block ? top + ' tutu-current' : top }).range(first.from));
 			// Stay outside the native replacement that hides inactive Markdown fences.
 			ranges.push(Decoration.widget({ widget: bar, side: -10 }).range(first.from));
@@ -339,6 +384,7 @@ export function liveBlocks(app: App) {
 			layout: decorate(view, app),
 			update(update) {
 				if (update.docChanged || update.viewportChanged ||
+					update.startState.field(wholeBlock) !== update.state.field(wholeBlock) ||
 					(update.selectionSet && currentBlock(update.startState) !== currentBlock(update.state)) ||
 					update.startState.field(hiddenHeaders, false) !== update.state.field(hiddenHeaders, false) ||
 					update.startState.field(unwrapped, false) !== update.state.field(unwrapped, false) ||
