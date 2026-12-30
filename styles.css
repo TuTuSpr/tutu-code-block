@@ -101,10 +101,8 @@
 	.tutu-bar button.tutu-language svg { display: none; }
 	.tutu-bar input[type="text"].tutu-title { padding-inline: 0.15rem; }
 }
-@media (any-pointer: coarse) {
-	.tutu-bar button.tutu-control { min-height: 44px; min-width: 40px; }
-	.tutu-bar input[type="text"].tutu-title { height: 2.4rem; font-size: 16px; }
-}
+:where(body.is-mobile) .tutu-bar button.tutu-control { min-height: 44px; min-width: 40px; }
+:where(body.is-mobile) .tutu-bar input[type="text"].tutu-title { height: 2.4rem; font-size: 16px; }
 
 .tutu-bar button.tutu-control:is(:hover, :focus-visible, [aria-pressed="true"]),
 .cm-line button.tutu-number:hover {
@@ -197,31 +195,29 @@
 .tutu-read-bar.tutu-compact + pre.tutu-read { border-radius: var(--radius-m); }
 /* On a phone there is no hover. Keep every operation reachable by tap.
    On desktop, retain the title and fold control even when the note loses focus. */
-@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
-	.tutu-block:hover,
-	.cm-focused .tutu-block:has(> .tutu-current),
-	.tutu-bar:is(:hover, :focus-within),
-	.tutu-read-bar:has(+ pre:is(:hover, :focus-within)) {
+@media (any-hover: hover) {
+	:where(body:not(.is-mobile)) .tutu-block:hover,
+	:where(body:not(.is-mobile)) .cm-focused .tutu-block:has(> .tutu-current),
+	:where(body:not(.is-mobile)) .tutu-bar:is(:hover, :focus-within),
+	:where(body:not(.is-mobile)) .tutu-read-bar:has(+ pre:is(:hover, :focus-within)) {
 		--tutu-tools: 1;
 	}
-	.tutu-bar :is(.tutu-language, button.tutu-control:not([aria-expanded], .tutu-handle)),
-	.tutu-bar.tutu-compact .tutu-handle {
+	:where(body:not(.is-mobile)) .tutu-bar :is(.tutu-language, button.tutu-control:not([aria-expanded], .tutu-handle)),
+	:where(body:not(.is-mobile)) .tutu-bar.tutu-compact .tutu-handle {
 		opacity: var(--tutu-tools, 0);
 	}
-	.tutu-bar:not(.tutu-compact, :hover, :focus-within) .tutu-handle { opacity: 0; }
-	.tutu-block:not(:hover, :focus-within, :has(.tutu-current)) .tutu-compact .tutu-handle { pointer-events: none; }
+	:where(body:not(.is-mobile)) .tutu-bar:not(.tutu-compact, :hover, :focus-within) .tutu-handle { opacity: 0; }
+	:where(body:not(.is-mobile)) .tutu-block:not(:hover, :focus-within, :has(.tutu-current)) .tutu-compact .tutu-handle { pointer-events: none; }
 }
-@media (any-pointer: coarse) {
-	.tutu-bar button.tutu-control[aria-expanded] { min-height: 44px; }
-	.tutu-bar .tutu-control svg { width: 20px; height: 20px; }
-	.tutu-bar button.tutu-handle { width: 80px; height: 27px; bottom: -9px; }
-	.tutu-bar.tutu-compact .tutu-handle { bottom: -13px; }
-	.markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(.tutu-compact) { height: 14px; }
-	.markdown-source-view.mod-cm6 .cm-content .tutu-block:has(.tutu-compact) > .cm-line.tutu-bottom:not(.tutu-empty) { height: 14px; }
-	.tutu-bar button.tutu-handle::before { inset-block: 4px; }
-	.tutu-bar { gap: 3px; padding-inline: 3px; }
-	.tutu-bar:has(.tutu-handle):not(.tutu-compact, :has([aria-expanded="false"])) { padding-bottom: 18px; }
-}
+:where(body.is-mobile) .tutu-bar button.tutu-control[aria-expanded] { min-height: 44px; }
+:where(body.is-mobile) .tutu-bar .tutu-control svg { width: 20px; height: 20px; }
+:where(body.is-mobile) .tutu-bar button.tutu-handle { width: 80px; height: 27px; bottom: -9px; }
+:where(body.is-mobile) .tutu-bar.tutu-compact .tutu-handle { bottom: -13px; }
+:where(body.is-mobile) .markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top:has(.tutu-compact) { height: 14px; }
+:where(body.is-mobile) .markdown-source-view.mod-cm6 .cm-content .tutu-block:has(.tutu-compact) > .cm-line.tutu-bottom:not(.tutu-empty) { height: 14px; }
+:where(body.is-mobile) .tutu-bar button.tutu-handle::before { inset-block: 4px; }
+:where(body.is-mobile) .tutu-bar { gap: 3px; padding-inline: 3px; }
+:where(body.is-mobile) .tutu-bar:has(.tutu-handle):not(.tutu-compact, :has([aria-expanded="false"])) { padding-bottom: 18px; }
 
 .markdown-source-view.mod-cm6 .cm-content .cm-line.tutu-top {
 	padding: 0;

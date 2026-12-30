@@ -49,8 +49,8 @@ export async function copyCode(code: string) {
 }
 
 export function touchControls(bar: HTMLElement) {
-	return bar.ownerDocument.body.classList.contains('is-mobile') ||
-		bar.ownerDocument.defaultView?.matchMedia?.('(any-pointer: coarse)').matches;
+	// A desktop can have both a touchscreen and a mouse.
+	return bar.ownerDocument.body.classList.contains('is-mobile');
 }
 
 export function headerHandle(bar: HTMLElement, hidden: boolean, toggle: () => void) {
@@ -60,7 +60,7 @@ export function headerHandle(bar: HTMLElement, hidden: boolean, toggle: () => vo
 		bar.classList.toggle('tutu-compact', compact);
 		const label = compact ? tr('显示标题栏', 'Show header') : tr('隐藏标题栏', 'Hide header');
 		handle.setAttribute('aria-label', label);
-		setTooltip(handle, label, { placement: 'top', gap: 6, delay: 120 });
+		setTooltip(handle, label, { placement: 'top', gap: 2, delay: 120 });
 		setIcon(handle, compact ? 'chevron-down' : 'chevron-up');
 	};
 	show(hidden);

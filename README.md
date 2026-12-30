@@ -2,7 +2,7 @@
 
 Use a compact toolbar in Obsidian Live Preview to choose a language, name a code block, fold it or copy just its contents. Click a line number to highlight the line. Notes remain Markdown.
 
-**0.2.5 · Preview · Obsidian 1.16.0+**  
+**0.2.6 · Preview · Obsidian 1.16.0+**  
 [中文使用说明](#中文使用说明) · [Releases](https://github.com/TuTuSpr/tutu-code-block/releases) · [Example note](Example.md)
 
 ## Try it
@@ -11,8 +11,8 @@ Use a compact toolbar in Obsidian Live Preview to choose a language, name a code
 2. Reopen the vault and enable **TuTu Code Block** in **Settings → Community plugins**. Keep other code block enhancers off while testing.
 3. In Live Preview, use the command palette to run **TuTu Code Block: Insert code block with language**. Select text first to wrap it, or start on an empty line. You can also use Obsidian's built-in slash commands.
 4. Click a language to change it. Edit the title in place. The field starts at about one third of the block width and grows as you type, up to the available space. Press Enter or click away to save, Escape to cancel, or clear it to remove it. Click the arrow to fold. Click a line number to toggle its highlight. Copy excludes the header, line numbers and Markdown fences.
-5. Wrap is on by default. Turn it off for a horizontal scrollbar on long lines, or swipe within the block on mobile. The header and line numbers stay in place. Use Ctrl+A (Cmd+A on macOS) in the code, or tap Select code on touch devices. Copy writes to the clipboard without changing the selection.
-6. On desktop, hover over a block or edit its contents to reveal tools. Hover over its header to hide it using the small center arrow. Hover over the code again to restore the header with the down arrow. Touch controls stay visible. A folded block keeps its header so you can reopen it.
+5. Wrap is on by default. Turn it off for a horizontal scrollbar on long lines, or swipe within the block on mobile. The header and line numbers stay in place. Use Ctrl+A (Cmd+A on macOS) in the code, or tap Select code in the mobile app. Copy writes to the clipboard without changing the selection.
+6. On desktop, hover over a block or edit its contents to reveal tools. Hover over its header to hide it using the small center arrow. Hover over the code again to restore the header with the down arrow. Mobile controls stay visible. Touchscreen computers keep the compact desktop layout. A folded block keeps its header so you can reopen it.
 7. In Reading view, resize a tall block using the lower corner on desktop. Switch to Source mode to see the underlying Markdown. In Live Preview the closing fence stays hidden, including during selection and keyboard navigation.
 8. Tap anywhere in the empty body to type on line 1. The extra space around the line keeps the caret at normal size. Adjacent blocks get visual spacing without changing the note. Click below a final block to continue writing outside it. If the note ends on the closing fence, this click creates one undoable newline.
 
@@ -35,8 +35,8 @@ Use a compact toolbar in Obsidian Live Preview to choose a language, name a code
 - **文末续写**　点代码块内底边回到代码末行。点末块下方的编辑区可在块外续写。若结束标记就是文档结尾，这次点击会新增一个可撤销的换行。
 - **操作**　点击行号切换重点行，点击箭头折叠或展开，光标移到其他段落时仍可操作标题栏。复制按钮只复制代码正文，保留缩进。
 - **换行**　实时预览和阅读视图默认开启自动换行。按换行图标可单独关闭，长行可在块内拖动滚动条，手机可横滑。行号和标题栏保持在原位，宽度跟随所在编辑栏。
-- **隐藏标题栏**　桌面端在鼠标移入代码块或编辑正文时显示工具，移出且失焦后只保留标题和折叠箭头。鼠标移到标题栏时，点击下沿中央的小箭头可隐藏整栏。移回代码区，点顶部下箭头恢复。触屏设备保留可直接点按的按钮。仅对当前视图里的这个块生效，不写入笔记。折叠时保留标题栏，方便展开。
-- **全选**　光标在代码正文时按 Ctrl+A（Mac 用 Cmd+A）可选中整块正文，方便替换。触屏设备还提供全选按钮。普通段落保留系统全选。
+- **隐藏标题栏**　桌面端在鼠标移入代码块或编辑正文时显示工具，移出且失焦后只保留标题和折叠箭头。鼠标移到标题栏时，点击下沿中央的小箭头可隐藏整栏。移回代码区，点顶部下箭头恢复。移动端保留可直接点按的大按钮，带触摸屏的电脑仍用桌面布局。仅对当前视图里的这个块生效，不写入笔记。折叠时保留标题栏，方便展开。
+- **全选**　光标在代码正文时按 Ctrl+A（Mac 用 Cmd+A）可选中整块正文，方便替换。移动端还提供全选按钮。普通段落保留系统全选。
 - **记忆**　折叠状态按设备、库和笔记保存。不会改动正文或在设备之间同步折叠偏好。重命名文件、外部调整位置或改写代码后可能需重新折叠。
 - **阅读**　点击换行图标切换长行显示方式。桌面端可从代码区右下角拖动高度。切换源码模式可查看笔记实际保存的内容。
 - **停用**　关闭插件即可恢复原生编辑。代码正文仍是普通 Markdown，标题和重点行参数会保留在首行。无需转换笔记。
