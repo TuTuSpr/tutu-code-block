@@ -112,10 +112,15 @@
 .tutu-bar button.tutu-control[aria-expanded] { min-width: 40px; }
 .tutu-bar button[aria-expanded] svg { width: 20px; height: 20px; }
 .tutu-bar button[aria-expanded="false"] svg { transform: rotate(-90deg); }
-/* The center toggle straddles the divider without adding a second row. */
-:where(body:not(.is-mobile)) .tutu-bar .tutu-title,
-:where(body:not(.is-mobile)) .tutu-bar input[type="text"].tutu-title {
+:where(body:not(.is-mobile)) .tutu-read-bar .tutu-title {
 	height: 1.45em;
+	line-height: 1.45;
+}
+/* Keep the field inside the existing toolbar, even while editing. */
+:where(body:not(.is-mobile)) .tutu-bar input[type="text"].tutu-title {
+	position: relative;
+	z-index: 3;
+	height: 30px;
 	line-height: 1.45;
 }
 .tutu-bar button.tutu-handle {
@@ -138,6 +143,14 @@
 	inset: 2px 4px;
 	background: var(--background-modifier-border);
 	border-radius: inherit;
+}
+/* Keep the 18px hit area, with the visible handle just below long titles. */
+:where(body:not(.is-mobile)) .tutu-top .tutu-bar:not(.tutu-compact) button.tutu-handle {
+	bottom: -12px;
+	padding-top: 4px;
+}
+:where(body:not(.is-mobile)) .tutu-top .tutu-bar:not(.tutu-compact) button.tutu-handle::before {
+	inset-block: 4px 0;
 }
 .tutu-bar button.tutu-handle svg { position: relative; width: 14px; height: 14px; }
 .tutu-bar button.tutu-handle:is(:hover,:focus-visible) {
