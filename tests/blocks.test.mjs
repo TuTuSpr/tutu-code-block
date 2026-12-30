@@ -342,3 +342,22 @@ test('click below a final virtual row inserts the new line outside the fence', (
 	assert.equal(tr.newDoc.toString(), original + '\n');
 	assert.equal(tr.newSelection.main.head, original.length + 1);
 });
+
+test('single-line index shifts agree with full parsing across edits, undo and structural changes', () => {
+	let state = editor('before\n~~~text\nexample\n~~~\n~~~mermaid\ngraph LR\n~~~\nafter\n'.repeat(30));
+	let seed = 20261230;
+	const random = limit => (seed = (seed * 48271) % 2147483647) % limit;
+	const samples = ['中', 'abc', '', ' ', '~~~', '~~~java', '🌐', '\n', '~~~\n', '    '];
+	for (let i = 0; i < 500; i++) {
+		const line = state.doc.line(1 + random(state.doc.lines));
+		const from = line.from + random(line.length + 1);
+		const to = Math.min(line.to, from + random(4));
+		const tr = state.update({ changes: { from, to, insert: samples[random(samples.length)] } });
+		state = tr.state;
+		assert.deepEqual(state.field(blockIndex), editor(state.doc).field(blockIndex));
+		if (i % 5 === 0) {
+			state = state.update({ changes: tr.changes.invert(tr.startState.doc) }).state;
+			assert.deepEqual(state.field(blockIndex), tr.startState.field(blockIndex));
+		}
+	}
+});

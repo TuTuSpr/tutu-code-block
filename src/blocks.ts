@@ -164,10 +164,38 @@ function pair(items: Marker[]) {
 	return { items, blocks };
 }
 
+// Typing on a single ordinary line cannot change fence pairing. Keep all
+// unchanged objects, and shift only positions after that line. Multi-range
+// and structural edits still use the full pairing logic.
+function shiftIndex(index: ReturnType<typeof pair>, tr: Transaction) {
+	let count = 0;
+	let offset = -1;
+	tr.changes.iterChangedRanges((from, to, start, end) => {
+		if (++count !== 1) return;
+		const before = tr.startState.doc.lineAt(from);
+		const after = tr.newDoc.lineAt(start);
+		if (to <= before.to && end <= after.to && !fence.test(before.text) && !fence.test(after.text)) {
+			offset = from;
+		}
+	});
+	if (count !== 1 || offset < 0) return;
+	const delta = tr.newDoc.length - tr.startState.doc.length;
+	if (!delta || (index.items[index.items.length - 1]?.pos ?? -1) < offset) return index;
+	return {
+		items: index.items.map(m => m.pos < offset ? m : { ...m, pos: m.pos + delta }),
+		blocks: index.blocks.map(b => b.end < offset ? b : {
+			start: b.start < offset ? b.start : b.start + delta,
+			end: b.end + delta
+		})
+	};
+}
+
 export const blockIndex = StateField.define({
 	create: state => pair(markers(state.doc)),
-	update: (value, tr) => tr.docChanged
-		? pair(refresh(value.items, tr.startState.doc, tr.newDoc, tr.changes)) : value
+	update(index, tr) {
+		if (!tr.docChanged) return index;
+		return shiftIndex(index, tr) ?? pair(refresh(index.items, tr.startState.doc, tr.newDoc, tr.changes));
+	}
 });
 
 export function body(doc: Text, block: Block) {
