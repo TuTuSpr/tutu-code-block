@@ -5,6 +5,8 @@ import { foldedRanges } from '@codemirror/language';
 import { blockIndex, closingBlock, codeRange, deletesFence, firstBlock, isBlankCodeLine,
 	marked, parseHeader, pastedCodeEnd, removalGap, wholeBlock, virtualRowInput } from './blocks';
 import { folded as isFolded } from './folds';
+import { LiveGrip } from './live-grip';
+import { heights } from './height';
 import { hiddenHeaders, unwrapped } from './wrap';
 import { canEdit, RowNumber, selectCode, Toolbar } from './widgets';
 
@@ -33,7 +35,7 @@ function clickBoundary(view: EditorView, event: MouseEvent) {
 	if (!state.field(editorLivePreviewField, false) || !canEdit(view) ||
 		(!state.selection.main.empty && state.field(wholeBlock) === null)) return;
 	const target = event.target as HTMLElement;
-	if (!target.closest || target.closest('button, input, a, .tutu-bar, .cm-gutters')) return;
+	if (!target.closest || target.closest('button, input, a, .tutu-pane, .tutu-bar, .cm-gutters')) return;
 	const { doc } = state;
 	const blocks = state.field(blockIndex).blocks;
 	const bottom = target.closest('.tutu-bottom');
@@ -139,9 +141,10 @@ function decorate(view: EditorView, app: App) {
 		if (!head) continue;
 		const folded = isFolded(state, block);
 		const wrap = !state.field(unwrapped).has(first.from);
+		const sized = state.field(heights).has(first.from);
 		const count = last.number - first.number - 1;
 		wrappers.push(frame.range(first.from, last.to));
-		if (!wrap && !folded && count > 1) {
+		if (!sized && !wrap && !folded && count > 1) {
 			wrappers.push(scroll.range(first.to + 1, last.from - 1));
 		}
 		if (first.from >= viewport.from) {
@@ -158,7 +161,7 @@ function decorate(view: EditorView, app: App) {
 		const min = Math.max(first.number + 1, doc.lineAt(viewport.from).number);
 		const max = Math.min(last.number - 1, doc.lineAt(viewport.to).number);
 		const highlights = marked(head, count, min - first.number, max - first.number);
-		for (let i = min; i <= max; i++) {
+		for (let i = min; !sized && i <= max; i++) {
 			const n = i - first.number;
 			const pos = doc.line(i).from;
 			let row = highlights?.has(n) ? 'tutu-row tutu-mark' : 'tutu-row';
@@ -170,6 +173,9 @@ function decorate(view: EditorView, app: App) {
 		if (last.from <= viewport.to) {
 			const bottom = !count ? 'tutu-bottom tutu-empty tutu-missing' : 'tutu-bottom';
 			ranges.push(Decoration.line({ class: bottom }).range(last.from));
+			if (count > 1 || sized) {
+				ranges.push(Decoration.widget({ widget: new LiveGrip(first.from), side: -9 }).range(last.from));
+			}
 			ranges.push(Decoration.replace({}).range(last.from, last.to));
 		}
 	}
@@ -185,6 +191,7 @@ export function liveBlocks(app: App) {
 			layout: decorate(view, app),
 			update(update) {
 				if (update.docChanged || update.viewportChanged ||
+					update.startState.field(heights, false) !== update.state.field(heights, false) ||
 					update.startState.field(wholeBlock) !== update.state.field(wholeBlock) ||
 					(update.selectionSet && currentBlock(update.startState) !== currentBlock(update.state)) ||
 					update.startState.field(hiddenHeaders, false) !== update.state.field(hiddenHeaders, false) ||

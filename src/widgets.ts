@@ -6,6 +6,7 @@ import { type Header, blockIndex, body, bodyBlock, codeRange, firstBlock, parseH
 	selectWhole, wholeBlock, toggleLine, updateHeader } from './blocks';
 import { control, copyCode, headerHandle, languageName, LanguagePicker, touchControls, tr } from './controls';
 import { folded as isFolded } from './folds';
+import { selectPane } from './pane';
 import { toggleHeader, toggleWrap } from './wrap';
 
 export function canEdit(view: EditorView) {
@@ -211,7 +212,7 @@ export class Toolbar extends WidgetType {
 		});
 		wrap.setAttribute('aria-pressed', String(this.wrap));
 		if (!this.folded && touchControls(bar)) {
-			control(bar, 'text-select', tr('全选代码', 'Select code'), () => selectCode(view, start))
+			control(bar, 'text-select', tr('全选代码', 'Select code'), () => selectPane(bar) || selectCode(view, start))
 				.classList.add('tutu-select');
 		}
 		control(bar, 'copy', tr('复制代码', 'Copy code'), () => {

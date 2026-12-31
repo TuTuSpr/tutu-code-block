@@ -1,7 +1,7 @@
 {
 	"name": "tutu-code-block",
-	"version": "1.0.0",
-	"description": "Edit code blocks in Live Preview. Add titles, highlight lines, fold long snippets, and copy the code or move the whole block.",
+	"version": "1.0.1",
+	"description": "Edit code blocks in Live Preview. Add titles, highlight lines, resize or fold long snippets, and move whole blocks.",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {

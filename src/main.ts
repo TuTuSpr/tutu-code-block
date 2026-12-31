@@ -4,6 +4,7 @@ import { blockIndex, fenceSelection, inFence, wholeBlock } from './blocks';
 import { LanguagePicker, tr } from './controls';
 import { rememberFolds } from './folds';
 import { hiddenHeaders, unwrapped } from './wrap';
+import { sizedBlocks } from './pane';
 import { liveBlocks, selectBlock, skipClosingFence } from './editor';
 import { decorateReading } from './reading';
 
@@ -11,7 +12,7 @@ export default class TuTuCodeBlock extends Plugin {
 	onload() {
 		this.registerEditorExtension([
 			blockIndex, codeFolding(), unwrapped, hiddenHeaders, wholeBlock, skipClosingFence,
-			selectBlock, liveBlocks(this.app), rememberFolds(this.app)
+			selectBlock, sizedBlocks, liveBlocks(this.app), rememberFolds(this.app)
 		]);
 		this.registerMarkdownPostProcessor((el, ctx) => decorateReading(el, ctx, this.app));
 		this.addCommand({

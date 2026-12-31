@@ -6,7 +6,7 @@ interface Token {
 	content: TokenPart;
 }
 type TokenPart = string | Token | TokenPart[];
-interface Prism {
+export interface Prism {
 	languages: Record<string, object>;
 	tokenize(text: string, grammar: object): TokenPart[];
 }

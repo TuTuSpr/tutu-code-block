@@ -1,9 +1,9 @@
 {
 	"id": "tutu-code-block",
 	"name": "TuTu Code Block",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"minAppVersion": "1.16.0",
-	"description": "Edit code blocks in Live Preview. Add titles, highlight lines, fold long snippets, and copy the code or move the whole block.",
+	"description": "Edit code blocks in Live Preview. Add titles, highlight lines, resize or fold long snippets, and move whole blocks.",
 	"author": "James Zhang",
 	"authorUrl": "https://github.com/TuTuSpr",
 	"isDesktopOnly": false

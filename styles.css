@@ -368,8 +368,8 @@
 .tutu-read-bar:has([aria-expanded="false"]) button.tutu-select { display: none; }
 .markdown-rendered pre.tutu-read {
 	overflow: auto;
-	resize: vertical;
-	max-height: 65vh;
+	resize: none;
+	max-height: var(--tutu-limit, none);
 	margin-top: 0;
 	border-radius: 0 0 var(--radius-m) var(--radius-m);
 	padding-inline: 0;
@@ -481,4 +481,97 @@ body :is(.tutu-scroll, pre.tutu-read)::-webkit-scrollbar-thumb:hover { backgroun
 		height: auto;
 	}
 	.markdown-rendered pre.tutu-read > code { width: auto; white-space: pre-wrap; }
+}
+
+/* Keep the handle out of the editable text and the clipboard. */
+body button.tutu-grip {
+	display: block;
+	position: absolute;
+	z-index: 3;
+	left: 50%;
+	transform: translateX(-50%);
+	width: 64px;
+	height: 16px;
+	min-height: 0;
+	border: none;
+	padding: 0;
+	box-shadow: none;
+	background: transparent;
+	cursor: ns-resize;
+	touch-action: none;
+	user-select: none;
+}
+body button.tutu-grip::after {
+	content: '';
+	display: block;
+	margin: auto;
+	width: 46px;
+	height: 7px;
+	border-radius: 8px;
+	background: color-mix(in srgb, var(--text-normal) 21%, var(--background-primary));
+}
+body button.tutu-grip:is(:hover, :active, :focus-visible)::after { background: var(--interactive-accent); }
+.markdown-source-view.mod-cm6 .cm-content .tutu-block .cm-line.tutu-bottom:has(.tutu-grip) {
+	position: relative;
+	overflow: visible;
+}
+.tutu-bottom .tutu-grip { bottom: -7px; }
+.markdown-rendered pre.tutu-read:has(+ .tutu-grip) { margin-bottom: 0; }
+.markdown-rendered .tutu-read + button.tutu-grip {
+	position: relative;
+	margin: -8px 0 -8px;
+}
+.markdown-rendered .tutu-closed + button.tutu-grip { display: none; }
+.markdown-rendered button.tutu-grip + .tutu-read-bar { margin-top: 0.85rem; }
+.markdown-rendered button.tutu-grip:has(+ :is(p, ul, ol, blockquote, table)),
+.markdown-rendered div:has(+ :is(.el-p, .el-ul, .el-ol, .el-blockquote, .el-table)) > button.tutu-grip:last-child {
+	margin-bottom: calc(max(0.75rem, var(--p-spacing, 0px)) - 8px);
+}
+.tutu-pane { background: var(--code-background); min-width: 0; }
+.markdown-source-view.mod-cm6 .tutu-pane .cm-editor {
+	height: auto;
+	outline: none;
+	font-family: var(--font-monospace);
+	font-size: var(--code-size);
+}
+.markdown-source-view.mod-cm6 .tutu-pane .cm-scroller {
+	max-height: var(--tutu-limit);
+	overflow: auto;
+	font-family: inherit;
+	line-height: 1.5;
+	padding: 0;
+}
+.markdown-source-view.mod-cm6 .tutu-pane .cm-content {
+	min-height: 0;
+	max-width: none;
+	margin: 0;
+	padding: 9px 0 0;
+	caret-color: var(--text-normal);
+}
+.markdown-source-view.mod-cm6 .tutu-pane .cm-line { padding: 0 0.5em; }
+.markdown-source-view.mod-cm6 .tutu-pane .cm-gutters {
+	background: var(--code-background);
+	border-inline-end: 1px solid var(--background-modifier-border);
+	color: var(--text-faint);
+	cursor: pointer;
+}
+.markdown-source-view.mod-cm6 .tutu-pane .cm-lineNumbers .cm-gutterElement {
+	min-width: 4.2em;
+	padding-inline-end: 0.65em;
+}
+@media (hover: hover) {
+	body:not(.is-mobile) .tutu-block:not(:hover, :focus-within)
+		button.tutu-grip:not(:hover, :focus-visible),
+	body:not(.is-mobile) pre.tutu-read:not(:hover, :focus-within) + button.tutu-grip:not(:hover, :focus-visible) {
+		opacity: 0;
+	}
+}
+@media (pointer: coarse) {
+	body button.tutu-grip { height: 24px; width: 80px; }
+	.tutu-bottom button.tutu-grip { bottom: -11px; }
+	.markdown-rendered .tutu-read + button.tutu-grip { margin-block: -12px; }
+}
+@media print {
+	body button.tutu-grip { display: none; }
+	.markdown-source-view.mod-cm6 .tutu-pane .cm-scroller { max-height: none; }
 }

@@ -1,4 +1,5 @@
 import { type App, MarkdownRenderChild, type MarkdownPostProcessorContext } from 'obsidian';
+import { readingGrip } from './grip';
 import { highlightVue } from './vue';
 import { folds, stamp } from './folds';
 import { marked, parseHeader } from './blocks';
@@ -114,6 +115,7 @@ export function decorateReading(el: HTMLElement, ctx: MarkdownPostProcessorConte
 	pre.classList.add('tutu-read');
 	const child = new MarkdownRenderChild(bar);
 	ctx.addChild(child);
+	const removeGrip = raw.includes('\n') ? readingGrip(pre) : undefined;
 	// Obsidian can finish syntax highlighting after this post-processor.
 	let active = true;
 	let pending = false;
@@ -138,6 +140,7 @@ export function decorateReading(el: HTMLElement, ctx: MarkdownPostProcessorConte
 	child.register(() => {
 		active = false;
 		observer.disconnect();
+		removeGrip?.();
 		pre.removeEventListener('keydown', keydown);
 		if (originalTabIndex === null) pre.removeAttribute('tabindex');
 		else pre.setAttribute('tabindex', originalTabIndex);
