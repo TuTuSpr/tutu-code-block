@@ -2,44 +2,53 @@
 
 **English** · [简体中文](./README.zh-CN.md)
 
-TuTu Code Block is an **Obsidian plugin for reading, editing, and organizing code blocks**. Name your snippets, highlight key lines, and shrink long blocks so you can edit code while keeping your notes in view.
+TuTu Code Block is an **Obsidian plugin for working with code blocks**. Give each block a title, fold long snippets, copy just the code, or move a whole block to another note with its title intact.
 
-![Named Java, SQL, and Shell blocks in one note. A key line in the Active users query is highlighted.](./docs/code-blocks.png)
+**Moving from Yuque or Feishu (Lark)?** The controls will feel familiar. Edit the title and fold the code on the left. Choose a language, toggle line wrapping, and copy code on the right. Standard code blocks in your Markdown exports work as they are.
 
-## What you can do
+![HelloWorld.java in Live Preview, with the Java language selector, line wrap toggle, and copy button on the right.](./docs/hello-world.png)
 
-- **Find the right snippet.** Add a title, choose a language for syntax highlighting, and click a line number to highlight it. Click again to clear it.
-- **Choose what stays visible.** Fold the code to show just the title, or hide the header to show just the code. Switch between line wrapping and horizontal scrolling for each block.
-- **Copy or move code.** Copy just the code with its indentation intact, or cut and paste the entire block with its title, language, and highlights.
-- **Resize long blocks.** Drag the bottom handle up to scroll inside a block. Keep editing at that height in Live Preview. Resizing also works in Reading view.
+## Features
 
-![Six visible lines of an order query, with a scrollbar on the right and a purple resize handle at the bottom center.](./docs/resize.png)
+### Block titles and code folding
+
+In **Live Preview**, hover over the header to reveal the title field and toolbar.
+
+- **Create a block.** Start on a blank line or select text, then run **Insert code block with language** from the command palette. To change the language later, click its name at the top right.
+- **Edit the title.** Click the title field, type a filename or description, and press Enter.
+- **Fold the code.** Click the arrow on the left to show just the header. Click again to expand the block.
+
+![The folded block keeps the filename and toolbar on a single line.](./docs/fold-code.png)
+
+To see just the code, click the small arrow at the bottom center of the header. Click it again to bring the header back.
+
+### Copy code or move a whole block
+
+- **Copy just the code.** Click the copy button at the top right. You get the original indentation without the title, line numbers, or Markdown fences.
+- **Move a whole block.** Click the space between the title field and the language. When the block turns purple, press `Ctrl+X`, then press `Ctrl+V` on a blank line at the destination. The title, language, and line highlights move with the code.
+- **Duplicate a block.** Press `Ctrl+C` with the whole block selected to keep the original. On Mac, use `⌘` instead of `Ctrl`.
+
+![A purple outline around both the header and the code shows the entire block is selected.](./docs/select-block.png)
+
+### Block height, line wrapping, and highlights
+
+- **Resize a block.** Drag the bottom handle up to scroll and edit within a shorter block. Double-click the handle to restore full height.
+- **Wrap long lines.** Switch between wrapping and horizontal scrolling for each block independently.
+- **Highlight lines.** Click a line number to highlight the line. Click again to clear it.
 
 ## Your notes, devices, and privacy
 
-- **Plain Markdown.** Installing the plugin or viewing a note leaves existing blocks untouched. Adding a title or line highlights stores those details on the opening fence. They remain if you disable the plugin, and you can still read and edit your code. Folding, wrapping, and resizing never change the file.
-- **Desktop and mobile.** On a phone, drag the handle, swipe inside the block, or tap **Select code**. Touch interactions have been tested in simulation. Testing on physical iOS and Android devices is still pending.
-- **Fully offline.** No account required. The plugin does not upload or run your code or collect usage data.
+- **Plain Markdown.** Installing the plugin or opening a note leaves your existing code untouched. Folding, wrapping, and resizing never change the file. Titles and line highlights you add are saved on the opening fence. They stay there after uninstalling, and you can still read and edit the code.
+- **Supported blocks.** The plugin works with standard top-level code blocks. Blocks nested in lists or quotes, unrecognized languages, and special blocks such as Mermaid, Dataview, and Bases keep their usual behavior.
+- **Desktop and mobile.** On a phone, drag to resize, swipe to scroll, or tap **Select code** to select the contents. Touch gestures have been tested in simulation. Testing on physical iOS and Android devices is pending.
+- **Offline use.** Once installed, the plugin works without an account or internet connection. It does not upload your notes or code, execute code, or collect usage data.
 
-## Install and use
+## Installation
 
-Open **Settings → Community plugins → Browse** in Obsidian. Search for **TuTu Code Block**, then install and enable it. Requires Obsidian 1.16.0 or later. The interface follows Obsidian’s language setting and supports English and Simplified Chinese.
+Free for personal and internal business use. Requires Obsidian 1.16.0 or later.
 
-Open an existing note in **Live Preview** to use its code blocks. To create one, place the cursor on a blank line or select some text, then run **Insert code block with language** from the command palette.
+1. Open **Settings → Community plugins**. If Restricted Mode is on, select **Turn on community plugins**.
+2. Select **Browse** and search for **TuTu Code Block**.
+3. Select **Install**, then **Enable**.
 
-| Goal | Action |
-| --- | --- |
-| Edit a title or change the language | Click the title field on the left and press Enter to save. Click the language name on the right to change it. |
-| Copy or replace just the code | Click the copy button at the top right. To replace the code, press Ctrl+A inside the block and paste. |
-| Move the entire block | Click the empty space between the title field and the language. When the block turns purple, press Ctrl+X and paste on a blank line with Ctrl+V. |
-| Restore full height | Double-click the bottom handle or drag down to the full height of the code. Height applies only to the current view. |
-
-On macOS, use Cmd in place of Ctrl.
-
-## Compatibility
-
-Standard top-level fenced code blocks work in Markdown notes, including exports from Yuque and Feishu. Blocks nested in lists, quotes, or callouts, unrecognized languages, and special blocks such as Mermaid, Dataview, and Bases keep their usual behavior.
-
-[Manual download](https://github.com/TuTuSpr/tutu-code-block/releases/latest) · [Report an issue](https://github.com/TuTuSpr/tutu-code-block/issues) · [Third-party notices](./THIRD-PARTY-NOTICES.md)
-
-Free for personal and internal business use. Source available under the [Apache License 2.0 with Commons Clause 1.0](./LICENSE). © 2026 [James Zhang](https://github.com/TuTuSpr)
+[Report an issue](https://github.com/TuTuSpr/tutu-code-block/issues) · [License](https://github.com/TuTuSpr/tutu-code-block/blob/main/LICENSE) · [Third-party notices](https://github.com/TuTuSpr/tutu-code-block/blob/main/THIRD-PARTY-NOTICES.md) · © 2026 [James Zhang](https://github.com/TuTuSpr)
